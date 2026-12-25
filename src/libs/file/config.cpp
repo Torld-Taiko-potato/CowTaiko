@@ -368,9 +368,14 @@ Config get_config() {
     config.keys.back_key = getKeyCodeOrDefault(config_file["keys"]["back_key"].value_or("escape"), "escape");
     config.keys.restart_key = getKeyCodeOrDefault(config_file["keys"]["restart_key"].value_or("f1"), "f1");
 
-    config.keys_1p =
-        load_bindings(config_file["keys_1p"].as_table(),
-                      {{SDL_SCANCODE_D}, {SDL_SCANCODE_F}, {SDL_SCANCODE_J}, {SDL_SCANCODE_K}}, parseKeyArray);
+    // CowTaiko default 1P layout: don F/D (left) + J/K (right), kat R/E (left) + I/O (right).
+    // DrumBindings order: left_kat, left_don, right_don, right_kat.
+    config.keys_1p = load_bindings(config_file["keys_1p"].as_table(),
+                                   {{SDL_SCANCODE_R, SDL_SCANCODE_E},
+                                    {SDL_SCANCODE_F, SDL_SCANCODE_D},
+                                    {SDL_SCANCODE_J, SDL_SCANCODE_K},
+                                    {SDL_SCANCODE_I, SDL_SCANCODE_O}},
+                                   parseKeyArray);
     config.keys_2p = load_bindings(config_file["keys_2p"].as_table(), {}, parseKeyArray);
 
     // Parse gamepad_1p (fallback to legacy [gamepad] if missing)
