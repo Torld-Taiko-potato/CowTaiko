@@ -109,6 +109,42 @@ namespace TJAPlayer3
                 return;
             }
 
+            // CowTaiko ESE sync tool:
+            //   TJAPlayer3.exe --ese-sync [--quiet] [--dry-run]
+            //                             [--source <path>] [--dest <path>]
+            // Syncs the ESE folder the user fetched with ESEManager
+            // into the ESE\\ junction view. Downloads nothing.
+            // --quiet is for Task Scheduler (log only, no dialog).
+            if (args.Length >= 2 && args[1] == "--ese-sync")
+            {
+                bool quiet = false, dryRun = false;
+                string eseSource = null, eseDest = null;
+                for (int i = 2; i < args.Length; i++)
+                {
+                    if (args[i] == "--quiet") quiet = true;
+                    else if (args[i] == "--dry-run") dryRun = true;
+                    else if (args[i] == "--source" && i + 1 < args.Length) eseSource = args[++i];
+                    else if (args[i] == "--dest" && i + 1 < args.Length) eseDest = args[++i];
+                }
+                try
+                {
+                    var r = Common.CEseSync.RunFromCommandLine(eseSource, eseDest, dryRun);
+                    if (!quiet)
+                        MessageBox.Show(r.Summary() +
+                            (r.LogPath != null ? "\nLog: " + r.LogPath : ""),
+                            "CowTaiko ESE sync");
+                }
+                catch (Exception ex)
+                {
+                    if (!quiet)
+                        MessageBox.Show(ex.ToString(), "CowTaiko ESE sync: failed");
+                }
+                return;
+            }
+
+            // CowTaiko: throttled ESE sync check on startup (background).
+            Common.CEseSync.RunStartupCheckInBackground();
+
             // DonkatsuBeat: update check disabled (fork; no upstream update dialog).
             // UpdateChecker.CheckForAndOfferUpdate();
 

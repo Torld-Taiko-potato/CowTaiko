@@ -280,6 +280,7 @@
     <Compile Include="Common\CMode.cs" />
     <Compile Include="Common\CPlayerData.cs" />
     <Compile Include="Common\CCowPack.cs" />
+    <Compile Include="Common\CEseSync.cs" />
     <Compile Include="Common\CDemoSongs.cs" />
     <Compile Include="Common\CSongSearch.cs" />
     <Compile Include="Common\TJAPlayer3.cs" />

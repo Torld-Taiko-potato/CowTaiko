@@ -859,7 +859,12 @@ namespace TJAPlayer3
 	public string strModeDanPathCreative = @"F:\TaikoNauts-Beta-20260408\publish\songs\2027前半創作段位\";
 	public string strModeDanPathESE = "";
 	public string strModeDanPathOfficial = @"CowTaikoOfficial\Dan\";
-	public string strOfficialChartsUrl = "https://github.com/Torld-Taiko-potato/taiko-charts";				// DonkatsuBeat: cabinet presentation (0=Color, 1=Nijiiro)
+	public string strOfficialChartsUrl = "https://github.com/Torld-Taiko-potato/taiko-charts";
+	public int nEseSyncEnabled = 1;				// CowTaiko: ESE periodic sync (user fetches with ESEManager; sync only)
+	public int nEseSyncIntervalHours = 24;	// startup check throttle (0 = every startup)
+	public string strEseSyncSource = "";	// empty = ModePathESE
+	public string strEseSyncDest = @"ESE\";	// junction view folder (relative = exe dir)
+	public string strEseSyncExclude = "08 Live Festival*;10 Taiko Tower*;category.def";				// DonkatsuBeat: cabinet presentation (0=Color, 1=Nijiiro)
 		public int nSoundDeviceType;				// #24820 2012.12.23 yyagi 出力サウンドデバイス(0=ACM(にしたいが設計がきつそうならDirectShow), 1=ASIO, 2=WASAPI)
 		public int nWASAPIBufferSizeMs;				// #24820 2013.1.15 yyagi WASAPIのバッファサイズ
 //		public int nASIOBufferSizeMs;				// #24820 2012.12.28 yyagi ASIOのバッファサイズ
@@ -1517,6 +1522,12 @@ namespace TJAPlayer3
             sw.WriteLine( "ModeDanPathESE={0}", this.strModeDanPathESE );
             sw.WriteLine( "ModeDanPathOfficial={0}", this.strModeDanPathOfficial );
             sw.WriteLine( "OfficialChartsUrl={0}", this.strOfficialChartsUrl );
+            sw.WriteLine( "; CowTaiko ESE sync (fetching is done by the user with ESEManager; this only syncs the fetched folder into the ESE\ junction view)." );
+            sw.WriteLine( "EseSyncEnabled={0}", this.nEseSyncEnabled );
+            sw.WriteLine( "EseSyncIntervalHours={0}", this.nEseSyncIntervalHours );
+            sw.WriteLine( "EseSyncSource={0}", this.strEseSyncSource );
+            sw.WriteLine( "EseSyncDest={0}", this.strEseSyncDest );
+            sw.WriteLine( "EseSyncExclude={0}", this.strEseSyncExclude );
             sw.WriteLine();
             sw.WriteLine("; 事前画像描画機能を使うかどうか。(0: OFF, 1: ON)");
             sw.WriteLine("; Use pre-textures render.");
@@ -2234,6 +2245,11 @@ namespace TJAPlayer3
 										else if ( str3.Equals( "ModeDanPathESE" ) ) { this.strModeDanPathESE = str4; }
 										else if ( str3.Equals( "ModeDanPathOfficial" ) ) { this.strModeDanPathOfficial = str4; }
 										else if ( str3.Equals( "OfficialChartsUrl" ) ) { this.strOfficialChartsUrl = str4; }
+										else if ( str3.Equals( "EseSyncEnabled" ) ) { this.nEseSyncEnabled = C変換.n値を文字列から取得して範囲内に丸めて返す( str4, 0, 1, this.nEseSyncEnabled ); }
+										else if ( str3.Equals( "EseSyncIntervalHours" ) ) { this.nEseSyncIntervalHours = C変換.n値を文字列から取得して範囲内に丸めて返す( str4, 0, 8760, this.nEseSyncIntervalHours ); }
+										else if ( str3.Equals( "EseSyncSource" ) ) { this.strEseSyncSource = str4; }
+										else if ( str3.Equals( "EseSyncDest" ) ) { this.strEseSyncDest = str4; }
+										else if ( str3.Equals( "EseSyncExclude" ) ) { this.strEseSyncExclude = str4; }
                                             else if ( str3.Equals( "CabinetMode" ) )
 										{
 											if ( str4 != null && str4.Trim().Equals( "Nijiiro", StringComparison.OrdinalIgnoreCase ) )

@@ -52,10 +52,31 @@ namespace TJAPlayer3.Common
             var c = TJAPlayer3.ConfigIni;
             switch (mode)
             {
-                case Ese: return c.strModePathESE;
+                case Ese: return EseViewPathOrSource(c);
                 case Official: return c.strModePathOfficial;
                 default: return c.strModePathCreative;
             }
+        }
+
+        // ESE mode reads the sync view (<exe dir>\ESE\, genre
+        // junctions built by CEseSync) when it exists; otherwise it
+        // falls back to the fetched ESE folder directly.
+        private static string EseViewPathOrSource(CConfigIni c)
+        {
+            try
+            {
+                string dest = c.strEseSyncDest;
+                if (!string.IsNullOrWhiteSpace(dest))
+                {
+                    string abs = Path.IsPathRooted(dest) ? dest
+                        : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, dest);
+                    if (Directory.Exists(abs) &&
+                        Directory.GetDirectories(abs).Length > 0)
+                        return abs.EndsWith("\\") ? abs : abs + "\\";
+                }
+            }
+            catch { }
+            return c.strModePathESE;
         }
 
         public static string DanPath(int mode)

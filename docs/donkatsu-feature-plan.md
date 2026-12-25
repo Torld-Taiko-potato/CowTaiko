@@ -252,3 +252,40 @@ Reference: TaikoOne (read-only reference; no code or assets copied).
 - Not built here (user builds with F5 in VS). Screen check
   pending: pack enumeration in official mode, preview, gameplay
   audio on DirectSound, --cowpack-create/list dialogs.
+
+## Implemented (2026-12-25 night, part 11: ESE periodic sync)
+- Fetching ESE stays manual: the user fetches with ESEManager.
+  CowTaiko never downloads official charts/audio and redistributes
+  nothing. Sync only reflects the already-fetched folder
+  (ModePathESE, default F:\\...\\songs\\本家譜面\\).
+- Common/CEseSync.cs: scans the source (metadata only), diffs
+  against DonkatsuBeat\\ese-sync-state.tsv (new/updated/deleted,
+  counts + total size), and reflects into the ESE view folder
+  (<exe dir>\\ESE\\ by default). The view is not a copy (~10GB):
+  each genre folder is a directory junction to the source genre,
+  plus a copied root box.def. Excluded top-level entries
+  (EseSyncExclude, default "08 Live Festival*;10 Taiko
+  Tower*;category.def") get no junction, so removed folders stay
+  out even if ESEManager recreates them. Stale junctions are
+  removed; real files/folders in the view are never deleted.
+- box.def: existing genre box.def files are preserved as-is
+  (Japanese #TITLE/#GENRE/#EXPLANATION form). Only a missing one
+  is created in that form (UTF-8 BOM, genre name map, up to 4
+  representative titles from .tja TITLE headers).
+- ESE mode (F10) reads the ESE\\ view when it exists and falls
+  back to ModePathESE otherwise (CMode.EseViewPathOrSource).
+- Triggers: startup check on a background thread, throttled by
+  EseSyncIntervalHours (default 24, 0 = every startup;
+  EseSyncEnabled=0 disables), and manual
+  TJAPlayer3.exe --ese-sync [--quiet] [--dry-run]
+  [--source <path>] [--dest <path>]. Log with counts/size and up
+  to 50 new song paths: DonkatsuBeat\\ese-sync.log.
+- Task Scheduler is NOT registered automatically. To run it
+  daily, the user can register e.g.:
+    schtasks /Create /TN "CowTaiko ESE Sync" /SC DAILY /ST 04:00 /TR "\"C:\\Users\\yoshi\\source\\repos\\CowTaiko\\Test\\TJAPlayer3.exe\" --ese-sync --quiet"
+  (adjust the exe path to the built location; delete with
+  schtasks /Delete /TN "CowTaiko ESE Sync" /F).
+- Not built here (user builds with F5 in VS). CEseSync logic was
+  exercised standalone against the real ESE folder into a temp
+  view (junctions/diff/log) before commit. Screen check pending:
+  startup sync, ESE mode reading the view, --ese-sync dialog.

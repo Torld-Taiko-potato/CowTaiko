@@ -20,4 +20,6 @@
 /Test/dll/SlimDX.*
 /Test/dll/System.*
 /Test/TJAPlayer3.exe.config
-
+/Test/ESE/
+/Test/DonkatsuBeat/ese-sync-state.tsv
+/Test/DonkatsuBeat/ese-sync.log
