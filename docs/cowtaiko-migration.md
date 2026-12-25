@@ -60,3 +60,16 @@ YataiDONに既にあるものは、設定・スキンでCowTaiko寄りにする:
 
 - TaikoOneは絶対にpushしない。読み取り専用。
 - pushはユーザーが行う。
+
+## 初回セットアップ画面とスキン（2026-12-25）
+
+- スキンは PyTaikoGreen（土台）と YataiDONNijiiro（親が PyTaikoGreen）の2種だけ。
+  初回画面の選択肢もこの2種に絞った。
+- どちらか使用可能なスキンが `Skins/` に入っていれば初回画面は出ない
+  （config の skin が空・未導入なら PyTaikoGreen にフォールバック）。
+  スキンが無いときだけ初回画面が出て、この2種をダウンロードできる。
+- 既定の言語は日本語（ja）。Online mode / Fetch songs online は既定のまま
+  （online_play = false、曲マニフェスト未追加）。
+- このPCでは PyTaikoGreen 導入済みに加え、既存の `F:\Yataidon\Skins\YataiDONNijiiro`
+  をローカルコピーして両方入れた状態にした（ダウンロードなし）。
+  有効スキンは PyTaikoGreen、ニジイロは設定から切り替え可能。

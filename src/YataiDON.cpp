@@ -769,14 +769,30 @@ static void run_frame() {
 #endif
 }
 
+// A plain folder name under Skins/ with a Graphics folder in it.
+static bool cowtaiko_skin_installed(const std::string& name) {
+    std::error_code ec;
+    return !name.empty() && name.find_first_of("/\\") == std::string::npos &&
+           std::filesystem::is_directory(std::filesystem::path("Skins") / name / "Graphics", ec);
+}
+
 static int game_main(int argc, char* argv[]) {
     platform_configure_allocator();
     spdlog::info("Starting YataiDON");
     set_working_directory_to_executable();
     const bool had_config = std::filesystem::exists("config.toml");
     global_data.config = new Config(get_config());
+    // CowTaiko: with PyTaikoGreen/YataiDONNijiiro already installed there is nothing to pick on
+    // the first-run screen, so fall back to PyTaikoGreen and skip onboarding entirely. The
+    // screen still appears when no usable skin is installed (it downloads the two skins).
+    if (!cowtaiko_skin_installed(global_data.config->paths.skin.string()) &&
+        cowtaiko_skin_installed("PyTaikoGreen")) {
+        global_data.config->paths.skin = "PyTaikoGreen";
+    }
+    const bool has_usable_skin = cowtaiko_skin_installed(global_data.config->paths.skin.string());
     const bool gen3 = global_data.config->general.score_method == ScoreMethod::GEN3;
-    global_data.needs_onboarding = !had_config || !std::filesystem::exists(gen3 ? "scores_gen3.db" : "scores.db");
+    global_data.needs_onboarding =
+        !has_usable_skin && (!had_config || !std::filesystem::exists(gen3 ? "scores_gen3.db" : "scores.db"));
 
     save_config(*global_data.config);
     ensure_config_file(*global_data.config);

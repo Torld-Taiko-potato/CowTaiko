@@ -20,7 +20,7 @@ struct GeneralConfig {
     bool fps_counter = false;
     int audio_offset = 0;
     int visual_offset = 0;
-    std::string language = "en";
+    std::string language = "ja"; // CowTaiko default
     bool song_timer = false;
     bool judge_counter = false;
     bool show_timing_offset = false;

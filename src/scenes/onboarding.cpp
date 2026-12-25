@@ -15,17 +15,32 @@ namespace {
         const char* url;
         const char* parent; // "" for none
     };
+    // CowTaiko ships with just these two skins: PyTaikoGreen (the base) and YataiDONNijiiro.
     constexpr SkinEntry kSkins[] = {
         {"PyTaikoGreen", "https://ese.tjadataba.se/Yonokid/PyTaikoGreen", ""},
-        {"YataiDON14", "https://ese.tjadataba.se/GanYiZhong/YataiDON14", "PyTaikoGreen"},
-        {"YataiDON8", "https://ese.tjadataba.se/GanYiZhong/YataiDON8", "YataiDON14"},
-        {"YataiDON12Asia", "https://ese.tjadataba.se/GanYiZhong/YataiDON12Asia", "YataiDON14"},
         {"YataiDONNijiiro", "https://ese.tjadataba.se/Yonokid/YataiDONNijiiro", "PyTaikoGreen"},
-        {"YataiDONRed", "https://ese.tjadataba.se/Yonokid/YataiDONRed", "PyTaikoGreen"},
     };
     constexpr int kSkinCount = static_cast<int>(std::size(kSkins));
 
     constexpr const char* kSongManifest = "https://yataidon-hiroba.tjadataba.se/song_manifest";
+
+    // Row positions, centered for however many skins are on offer (the original six filled
+    // 165..600; CowTaiko's two would leave a gap above Language otherwise).
+    constexpr float skin_top_y() {
+        return 165.0f + static_cast<float>(6 - kSkinCount) * 21.0f;
+    }
+    constexpr float language_y() {
+        return skin_top_y() + static_cast<float>(kSkinCount) * 42.0f + 3.0f;
+    }
+    constexpr float online_y() {
+        return language_y() + 45.0f;
+    }
+    constexpr float songs_y() {
+        return online_y() + 45.0f;
+    }
+    constexpr float continue_y() {
+        return songs_y() + 50.0f;
+    }
 
     bool has_song_manifest(const Config& cfg) {
         return std::ranges::contains(cfg.paths.song_manifests, kSongManifest,
@@ -206,19 +221,19 @@ bool OnboardingScreen::apply() {
 void OnboardingScreen::handle_tap(Vec2 tap) {
     const float y = touch_to_world(tap).y * 720.0f / tex.screen_height; // draw()'s coordinates
 
-    if (y >= 165 && y < 165 + kSkinCount * 42) {
-        row = static_cast<int>((y - 165) / 42);
+    if (y >= skin_top_y() && y < skin_top_y() + kSkinCount * 42) {
+        row = static_cast<int>((y - skin_top_y()) / 42);
         toggle_skin(row);
-    } else if (y >= 415 && y < 460) {
+    } else if (y >= language_y() - 5 && y < online_y() - 5) {
         row = language_row();
         toggle_row(row);
-    } else if (y >= 460 && y < 505) {
+    } else if (y >= online_y() - 5 && y < songs_y() - 5) {
         row = online_row();
         toggle_row(row);
-    } else if (y >= 505 && y < 550 && online) {
+    } else if (y >= songs_y() - 5 && y < continue_y() - 10 && online) {
         row = songs_row();
         toggle_row(row);
-    } else if (y >= 550 && y < 600) {
+    } else if (y >= continue_y() - 10 && y < continue_y() + 40) {
         row = continue_row();
         begin_download();
     }
@@ -364,20 +379,22 @@ void OnboardingScreen::draw() {
             line += "  (needed by " + std::string(kSkins[child].name) + ")";
         }
         Color c = i == row ? Color::YELLOW : (selected[i] ? Color::WHITE : Color::LIGHTGRAY);
-        draw_line(line, (165 + i * 42) * s, static_cast<int>(28 * s), c);
+        draw_line(line, (skin_top_y() + i * 42) * s, static_cast<int>(28 * s), c);
     }
     const auto* lang = std::ranges::find(kLanguages, language, &LanguageEntry::code);
-    draw_line(std::string("Language: ") + (lang != std::end(kLanguages) ? lang->label : language.c_str()), 420 * s,
+    draw_line(std::string("Language: ") + (lang != std::end(kLanguages) ? lang->label : language.c_str()),
+              language_y() * s,
               static_cast<int>(30 * s), row == language_row() ? Color::YELLOW : Color::LIGHTGRAY);
-    draw_line(std::string("Online mode: ") + (online ? "ON" : "OFF"), 465 * s, static_cast<int>(30 * s),
+    draw_line(std::string("Online mode: ") + (online ? "ON" : "OFF"), online_y() * s, static_cast<int>(30 * s),
               row == online_row() ? Color::YELLOW : Color::LIGHTGRAY);
     if (online) {
-        draw_line(std::string("Fetch songs online: ") + (online_songs ? "ON" : "OFF"), 510 * s,
+        draw_line(std::string("Fetch songs online: ") + (online_songs ? "ON" : "OFF"), songs_y() * s,
                   static_cast<int>(30 * s), row == songs_row() ? Color::YELLOW : Color::LIGHTGRAY);
     }
-    draw_line("Continue", 560 * s, static_cast<int>(32 * s), row == continue_row() ? Color::YELLOW : Color::LIGHTGRAY);
+    draw_line("Continue", continue_y() * s, static_cast<int>(32 * s),
+              row == continue_row() ? Color::YELLOW : Color::LIGHTGRAY);
     if (!error.empty()) {
-        draw_line(error, 612 * s, static_cast<int>(22 * s), Color::RED);
+        draw_line(error, (continue_y() + 52) * s, static_cast<int>(22 * s), Color::RED);
     }
     const char* hint = global_data.config->general.touch_input ? "Tap a skin to select it, then tap Continue"
                        : global_data.config->keys.gamepad_menu_layout
