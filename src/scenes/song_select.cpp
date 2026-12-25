@@ -5,11 +5,35 @@
 #include <string_view>
 
 #include "../libs/cowtaiko_mode.h"
+#include "../libs/cowtaiko_unlock.h"
+#include "../libs/cowtaiko_unlock_draw.h"
 #include "../libs/input/input.h"
 #include "../libs/network/network.h"
 #include "../libs/network/online_songs.h"
 #include "../libs/notify.h"
 #include "../objects/global/practice_timer.h"
+
+namespace {
+
+    bool official_mode() {
+        return cowtaiko::current_mode(*global_data.config) == CowTaikoMode::Official;
+    }
+
+    // The locked official song under the cursor, with its definition; empty
+    // outside official mode or when the song is playable.
+    std::optional<cowtaiko::ChartUnlockDef> locked_current_song(SongBox* song) {
+        if (song == nullptr || !official_mode()) {
+            return std::nullopt;
+        }
+        const auto keys =
+            cowtaiko::song_keys(song->path, song->text_name, global_data.config->paths.official_path);
+        if (!cowtaiko::is_locked(keys, cowtaiko::today_string())) {
+            return std::nullopt;
+        }
+        return cowtaiko::unlock_def_for(keys);
+    }
+
+} // namespace
 
 void SongSelectScreen::update_box_bgm() {
     const fs::path& dir = navigator.current_path;
@@ -61,6 +85,13 @@ void SongSelectScreen::on_screen_start() {
     game_transition.reset();
     dan_transition.reset();
 
+    cowtaiko::unlock_set_log_fn([](const std::string& line) { spdlog::info("{}", line); });
+    cowtaiko::unlock_init(global_data.config->paths.official_path);
+    if (official_mode()) {
+        for (const std::string& title : cowtaiko::check_titles(cowtaiko::today_string())) {
+            notify("称号ゲット: " + title);
+        }
+    }
     navigator.hide_dan = hides_dan();
     navigator.hide_collections = guests_only(is_2p_screen());
     navigator.ai_assigned = shows_ai_assigned();
@@ -110,6 +141,13 @@ void SongSelectScreen::restart_select_timer(double current_ms, int seconds) {
 }
 
 void SongSelectScreen::select_song(SongBox* song) {
+    if (const auto locked = locked_current_song(song)) {
+        notify("ロック中: " + cowtaiko::describe_conditions(*locked));
+        navigator.exit_diff_select();
+        state = SongSelectState::BROWSING;
+        player->reset_selection();
+        return;
+    }
     navigator.add_to_recent(song);
     SongSelectPlayer* p2 = second_player();
     int genre_index = static_cast<int>(song->song_genre_index) - 1;
@@ -218,6 +256,17 @@ void SongSelectScreen::resolve_select_timeout(double current_ms) {
     }
     BaseBox* item = navigator.get_current_item();
     auto* song = dynamic_cast<SongBox*>(item);
+    if (song != nullptr && locked_current_song(song)) {
+        // the timeout pick must not start a locked song; hop elsewhere and retry
+        if (current_ms < timeout_retry_ms) {
+            return;
+        }
+        navigator.move_to_random_song();
+        timeout_retry_ms = current_ms + 500.0;
+        timeout_moved_ms = current_ms;
+        timeout_open_frames = 0;
+        return;
+    }
     if (song == nullptr || song->get_diffs().empty()) {
         if (current_ms < timeout_retry_ms) {
             return;
@@ -570,6 +619,37 @@ void SongSelectScreen::handle_input(double current_ms) {
         switch_song_mode();
         return;
     }
+    if (state == SongSelectState::BROWSING && official_mode()) {
+        auto* song = dynamic_cast<SongBox*>(navigator.get_current_item());
+        if (const auto locked = locked_current_song(song)) {
+            if (key_pressed(SDL_SCANCODE_F7)) {
+                const auto keys =
+                    cowtaiko::song_keys(song->path, song->text_name, global_data.config->paths.official_path);
+                switch (cowtaiko::purchase(keys, cowtaiko::today_string())) {
+                case cowtaiko::PurchaseResult::Purchased:
+                    audio.play_sound("don", VolumePreset::HITSOUND);
+                    notify("解禁しました！（Cowコイン残り " + std::to_string(cowtaiko::cow_coins()) + "）");
+                    break;
+                case cowtaiko::PurchaseResult::NotEnoughCoins:
+                    notify("Cowコインが足りません（所持 " + std::to_string(cowtaiko::cow_coins()) + "）");
+                    break;
+                case cowtaiko::PurchaseResult::NotForSale:
+                    notify("この曲はコインでは解禁できません: " + cowtaiko::describe_conditions(*locked));
+                    break;
+                case cowtaiko::PurchaseResult::AlreadyUnlocked:
+                    break;
+                }
+                return;
+            }
+            if (is_l_don_pressed(global_data.player_num) || is_r_don_pressed(global_data.player_num) ||
+                key_pressed(SDL_SCANCODE_RETURN)) {
+                notify("ロック中: " + cowtaiko::describe_conditions(*locked));
+                clear_input_buffers();
+                take_touch_pointer();
+                return;
+            }
+        }
+    }
     handle_touch();
     if (state == SongSelectState::BROWSING) {
         handle_input_browsing(current_ms);
@@ -746,6 +826,15 @@ std::optional<Screens> SongSelectScreen::update() {
         return on_screen_end(Screens::ENTRY);
     }
 
+    if (state == SongSelectState::SONG_SELECTED && prev_state == SongSelectState::BROWSING) {
+        if (const auto locked = locked_current_song(dynamic_cast<SongBox*>(navigator.get_current_item()))) {
+            notify("ロック中: " + cowtaiko::describe_conditions(*locked));
+            navigator.exit_diff_select();
+            player->reset_selection();
+            state = SongSelectState::BROWSING;
+        }
+    }
+
     if (state != prev_state) {
         on_selection_state_changed(prev_state, current_time);
 
@@ -785,6 +874,14 @@ Screens SongSelectScreen::on_screen_end(Screens next_screen) {
 void SongSelectScreen::draw_overlays() {
     script->draw_overlays(state);
     cowtaiko::draw_mode_overlay(*global_data.config);
+    if (official_mode()) {
+        cowtaiko::draw_coin_title_overlay();
+        if (state == SongSelectState::BROWSING) {
+            if (const auto locked = locked_current_song(dynamic_cast<SongBox*>(navigator.get_current_item()))) {
+                cowtaiko::draw_lock_overlay(cowtaiko::describe_conditions(*locked));
+            }
+        }
+    }
 
     if (!uses_session_timer() && song_num && !script->draw_song_num()) {
         // Some skins (PyTaikoGreen) have no "song_num" text entry; skip instead of crashing.

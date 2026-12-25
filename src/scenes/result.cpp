@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "../libs/cowtaiko_unlock.h"
+#include "../libs/cowtaiko_unlock_draw.h"
 #include "../libs/file/script.h"
 #include "../libs/input/input.h"
 #include "../libs/network/network.h"
@@ -16,6 +18,19 @@ void ResultScreen::on_screen_start() {
                         ? session_data.song_subtitle
                         : std::string();
     song_number = global_data.credit.songs_played; // the game already counted this song
+    cow_coin_grant = 0;
+    cow_coin_balance = 0;
+    cow_new_titles.clear();
+    if (const auto grant = cowtaiko::take_last_grant()) {
+        cow_coin_grant = grant->amount;
+        cow_coin_balance = grant->balance;
+        for (const std::string& title : grant->new_titles) {
+            if (!cow_new_titles.empty()) {
+                cow_new_titles += "、";
+            }
+            cow_new_titles += title;
+        }
+    }
     audio.play_sound("bgm", VolumePreset::MUSIC);
     fade_out = dynamic_cast<FadeAnimation*>(tex.get_animation(0));
     retry_message.reset();
@@ -235,6 +250,7 @@ void ResultScreen::draw_overlay() {
     }
     coin_overlay.draw();
     allnet_indicator.draw();
+    cowtaiko::draw_grant_overlay(cow_coin_grant, cow_coin_balance, cow_new_titles);
 }
 
 void ResultScreen::draw_song_info() {

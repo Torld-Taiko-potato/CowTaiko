@@ -149,3 +149,52 @@ YataiDONに既にあるものは、設定・スキンでCowTaiko寄りにする:
   restored to skin `PyTaikoGreen`, language `ja`, `skin_updater = false`,
   `song_mode = 'creative'`, and the temporary scheduled task was deleted.
   The backup folder above is retained.
+
+## Official unlocks / Cow coins / titles (2026-12-26)
+
+- Implemented per the 2026-12-25 decisions. Spec: `docs/cowtaiko-unlock.md`.
+  Logic in `src/libs/cowtaiko_unlock.h/.cpp` (gfx/config-free, unit-testable),
+  overlay drawing in `src/libs/cowtaiko_unlock_draw.h/.cpp` (same code-side
+  pill style as the mode overlay; skins untouched).
+- Definitions: `unlock.json` in each official folder, then
+  `cowtaiko/unlock.json` (sample with all five condition types; later file
+  overrides the same song/title). Conditions are OR: `clear` / `fullcombo`
+  (optional minimum `difficulty`, `"*"` = any song), `dan` (course title,
+  passes recorded in any mode), `coin` (price, bought with **F7** in song
+  select), `date` (from/to period, temporary). A chart with no definition
+  is always playable. Song keys match on official-root-relative path, file
+  name, parent folder name, or title.
+- Player state: `cowtaiko-local/player-data.json` (git-ignored; separate
+  from scores.db/config.toml): cowCoins, unlocked, cleared/fullCombo
+  (key -> max difficulty), danClears, titles, currentTitle. Saved via
+  write-then-rename.
+- Coins: official-mode clear +10, full combo +30, recorded in
+  `GameScreen::save_score` for the main player only, once per completed
+  play (autoplay/replay/pause excluded). Farming by replay is intended, so
+  no first-clear-only rule. Result screen shows the grant pill.
+- Song select (official mode): coin balance + current title pill under the
+  mode pill; locked song shows a "ロック中: 条件" pill, don does not enter
+  difficulty select (touch and timeout picks are guarded too, timeout hops
+  to another song), F7 purchases. Dan passes are recorded in
+  `DanResultScreen::apply_reward`. Titles auto-earn when their condition
+  holds; the newest is shown in song select. The scores.db nameplate title
+  (PlayerData.title) is not overwritten. Sample titles in
+  `cowtaiko/unlock.json` （はじめの一歩 / フルコンボデビュー / おにクリア）
+  are live definitions, names provisional.
+- Verification: `tools/cowtaiko_unlock_test.cpp` standalone checks (all five
+  condition types, purchase, coin amounts, titles, save/load round-trip)
+  pass 29/29 with MSYS2 MINGW64 c++ (log:
+  `cowtaiko-local/unlock-test.log`). Full build `cmake --build build`
+  succeeded (132 steps, BUILD_EXIT=0; new exe copied to repo root).
+  Launched in the user session with a temporary locked test chart in
+  CowTaikoOfficial (coin 100) and song_mode=official: reached song select,
+  log shows "CowTaiko unlock: 6 chart definitions, 3 title definitions" and
+  player-data load, screenshot confirms the official-mode and
+  "Cowコイン 0" pills. The lock pill / don-block / F7 purchase were not
+  visually confirmed (SendKeys focus was flaky; the cursor never moved onto
+  the locked chart) — logic is unit-tested, GUI check remains for the user.
+  Test chart, official unlock.json, config changes (song_mode, guest_mode)
+  and the scheduled task were all reverted/deleted afterwards; no
+  player-data.json was created. Entry screen Lua errors
+  (Entry:wait_chara_pos) appeared during the launch test; entry code was
+  not touched by this change.

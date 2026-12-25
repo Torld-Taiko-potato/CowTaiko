@@ -26,6 +26,9 @@ protected:
     bool allow_retry = true;
     AllNetIcon allnet_indicator;
     CoinOverlay coin_overlay;
+    int cow_coin_grant = 0; // CowTaiko official-mode coins from the play just finished
+    int cow_coin_balance = 0;
+    std::string cow_new_titles;
 
     std::optional<ResultBackground> background;
     std::optional<Texture> loading_graphic;

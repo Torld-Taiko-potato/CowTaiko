@@ -1,3 +1,41 @@
 {
-  "charts": []
+  "charts": [
+    {
+      "song": "sample-clear.tja",
+      "conditions": [{ "type": "clear", "song": "sample-target.tja" }]
+    },
+    {
+      "song": "sample-fullcombo.tja",
+      "conditions": [{ "type": "fullcombo", "song": "sample-target.tja", "difficulty": 3 }]
+    },
+    {
+      "song": "sample-dan.tja",
+      "conditions": [{ "type": "dan", "dan": "五段" }]
+    },
+    {
+      "song": "sample-coin.tja",
+      "conditions": [{ "type": "coin", "price": 100 }]
+    },
+    {
+      "song": "sample-event.tja",
+      "conditions": [{ "type": "date", "from": "2026-12-24", "to": "2027-01-03" }]
+    }
+  ],
+  "titles": [
+    {
+      "id": "first_clear",
+      "name": "はじめの一歩",
+      "condition": { "type": "clear", "song": "*" }
+    },
+    {
+      "id": "first_fullcombo",
+      "name": "フルコンボデビュー",
+      "condition": { "type": "fullcombo", "song": "*" }
+    },
+    {
+      "id": "oni_clear",
+      "name": "おにクリア",
+      "condition": { "type": "clear", "song": "*", "difficulty": 3 }
+    }
+  ]
 }

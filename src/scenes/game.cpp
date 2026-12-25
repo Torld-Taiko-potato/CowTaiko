@@ -5,6 +5,7 @@
 #include <random>
 
 #include "../libs/cowtaiko_mode.h"
+#include "../libs/cowtaiko_unlock.h"
 #include "../libs/file/filesystem.h"
 #include "../libs/file/scores.h"
 #include "../libs/file/script.h"
@@ -512,6 +513,22 @@ void GameScreen::save_score(const std::string& player_id, PlayerNum player_num) 
 
     SessionData& sd = global_data.session_data[static_cast<int>(player_num)];
     auto& result = sd.result_data;
+
+    // CowTaiko official mode: record the clear / full combo and grant Cow
+    // coins. Main player only, so a 2P play cannot double-grant; save_score
+    // itself runs once per completed play (end_song's score_saved guard),
+    // and autoplay / replay / pause already returned above.
+    if (player_num == global_data.player_num &&
+        cowtaiko::current_mode(*global_data.config) == CowTaikoMode::Official) {
+        if (!cowtaiko::unlock_initialized()) {
+            cowtaiko::unlock_set_log_fn([](const std::string& line) { spdlog::info("{}", line); });
+            cowtaiko::unlock_init(global_data.config->paths.official_path);
+        }
+        const bool full_combo = result.bad == 0 && result.good + result.ok > 0;
+        cowtaiko::record_official_result(
+            cowtaiko::song_keys(sd.selected_song, sd.song_title, global_data.config->paths.official_path),
+            sd.selected_difficulty, result.cleared, full_combo);
+    }
 
     if (target->get_modifiers().subdiff != 0) {
         result.prev_score = result.score;

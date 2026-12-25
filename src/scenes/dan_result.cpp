@@ -4,6 +4,7 @@
 #include <cmath>
 #include <iterator>
 
+#include "../libs/cowtaiko_unlock.h"
 #include "../libs/file/filesystem.h"
 #include "../libs/file/scores.h"
 #include "../libs/input/input.h"
@@ -175,6 +176,16 @@ void DanResultScreen::apply_reward() {
     }
 
     scores_manager.save_dan_score(pid, course_id, rd, arrival);
+
+    // CowTaiko unlocks: a passed dan (any mode) can satisfy dan conditions
+    // and earn titles; new titles are announced back in song select.
+    if (rd.odai_result > 0) {
+        if (!cowtaiko::unlock_initialized()) {
+            cowtaiko::unlock_set_log_fn([](const std::string& line) { spdlog::info("{}", line); });
+            cowtaiko::unlock_init(global_data.config->paths.official_path);
+        }
+        cowtaiko::record_dan_clear(rd.dan_title);
+    }
 
     std::string access_code;
     if (pid == scores_manager.player_1) {
