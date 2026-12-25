@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "../libs/file/filesystem.h"
+#include "../libs/file/skin_catalog.h"
 #include "../libs/gfx/text.h"
 #include "../libs/global_data.h"
 #include "../libs/input/input.h"
@@ -10,16 +11,7 @@
 #include "../libs/network/updater.h"
 
 namespace {
-    struct SkinEntry {
-        const char* name;
-        const char* url;
-        const char* parent; // "" for none
-    };
-    // CowTaiko ships with just these two skins: PyTaikoGreen (the base) and YataiDONNijiiro.
-    constexpr SkinEntry kSkins[] = {
-        {"PyTaikoGreen", "https://ese.tjadataba.se/Yonokid/PyTaikoGreen", ""},
-        {"YataiDONNijiiro", "https://ese.tjadataba.se/Yonokid/YataiDONNijiiro", "PyTaikoGreen"},
-    };
+    constexpr const auto& kSkins = cowtaiko::kRequiredSkins;
     constexpr int kSkinCount = static_cast<int>(std::size(kSkins));
 
     constexpr const char* kSongManifest = "https://yataidon-hiroba.tjadataba.se/song_manifest";
@@ -112,10 +104,9 @@ void OnboardingScreen::on_screen_start() {
     for (int i = 0; i < kSkinCount; i++) {
         installed[i] = fs::exists(fs::path("Skins") / kSkins[i].name / "Graphics");
     }
-    const int current = index_of(global_data.config->paths.skin.string());
-    if (current >= 0) {
-        toggle_skin(current);
-    }
+    // CowTaiko: both skins are required, so preselect them; Continue then downloads
+    // whichever are missing. The configured skin stays the active one (see apply()).
+    selected.assign(kSkinCount, true);
     online = global_data.config->network.online_play;
     online_songs = has_song_manifest(*global_data.config);
     language = global_data.config->general.language;

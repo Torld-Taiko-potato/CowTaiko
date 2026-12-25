@@ -3,12 +3,15 @@
 #include <cstring>
 #include <ctime>
 #include <iostream>
+#include <utility>
+#include <vector>
 
 #include "libs/asset_cache.h"
 #include "libs/audio/audio.h"
 #include "libs/file/filesystem.h"
 #include "libs/file/logging.h"
 #include "libs/file/script.h"
+#include "libs/file/skin_catalog.h"
 #include "libs/gfx.h"
 #include "libs/gfx/camera_utils.h"
 #include "libs/gfx/text.h"
@@ -94,8 +97,9 @@ static void draw_skin_update_status() {
     const float x = static_cast<float>(size);
     float y = static_cast<float>(size) * 2.0f;
 
-    std::string skin_line =
-        st.current_skin.empty() ? "Checking for skin updates..." : "Updating skin: " + st.current_skin;
+    std::string skin_line = st.current_skin.empty()
+                                ? (st.downloading ? "Downloading skins..." : "Checking for skin updates...")
+                                : (st.downloading ? "Downloading skin: " : "Updating skin: ") + st.current_skin;
     if (!st.current_skin.empty() && st.files_total > 0) {
         skin_line += " (" + std::to_string(st.files_done) + " / " + std::to_string(st.files_total) + " files)";
     }
@@ -112,8 +116,10 @@ static void draw_skin_update_status() {
 static void notify_skin_update_finished() {
     static bool was_running = false;
     const Updater::Status st = skin_updater.snapshot();
-    if (was_running && !st.running && st.any_updated && st.failed.empty()) {
-        notify("Skin updates installed");
+    if (was_running && !st.running && st.downloading && !st.failed.empty()) {
+        notify("Skin download failed");
+    } else if (was_running && !st.running && st.any_updated && st.failed.empty()) {
+        notify(st.downloading ? "Skin download complete" : "Skin updates installed");
     }
     was_running = st.running;
 }
@@ -780,7 +786,6 @@ static int game_main(int argc, char* argv[]) {
     platform_configure_allocator();
     spdlog::info("Starting YataiDON");
     set_working_directory_to_executable();
-    const bool had_config = std::filesystem::exists("config.toml");
     global_data.config = new Config(get_config());
     // CowTaiko: with PyTaikoGreen/YataiDONNijiiro already installed there is nothing to pick on
     // the first-run screen, so fall back to PyTaikoGreen and skip onboarding entirely. The
@@ -790,9 +795,17 @@ static int game_main(int argc, char* argv[]) {
         global_data.config->paths.skin = "PyTaikoGreen";
     }
     const bool has_usable_skin = cowtaiko_skin_installed(global_data.config->paths.skin.string());
-    const bool gen3 = global_data.config->general.score_method == ScoreMethod::GEN3;
-    global_data.needs_onboarding =
-        !has_usable_skin && (!had_config || !std::filesystem::exists(gen3 ? "scores_gen3.db" : "scores.db"));
+    // CowTaiko: existence check only. Missing required skins are downloaded below (or via
+    // onboarding when no usable skin is installed); installed skins are never update-checked
+    // at startup unless skin_updater is opted into in config.toml.
+    std::vector<Updater::Request> missing_skins;
+    for (const auto& skin : cowtaiko::kRequiredSkins) {
+        if (!cowtaiko_skin_installed(skin.name)) {
+            spdlog::warn("Required skin not installed: {}", skin.name);
+            missing_skins.push_back({skin.name, skin.url});
+        }
+    }
+    global_data.needs_onboarding = !has_usable_skin;
 
     save_config(*global_data.config);
     ensure_config_file(*global_data.config);
@@ -846,7 +859,14 @@ static int game_main(int argc, char* argv[]) {
     if (global_data.config->general.auto_update) {
         game_updater.start_game();
     }
-    if (global_data.config->general.skin_updater) {
+    if (!missing_skins.empty() && !global_data.needs_onboarding && !global_data.skinless &&
+        Updater::available()) {
+        // A usable skin is already loaded, so fetch the missing one(s) in the background.
+        for (const auto& skin : missing_skins) {
+            spdlog::info("Downloading missing required skin: {}", skin.name);
+        }
+        skin_updater.download(std::move(missing_skins));
+    } else if (global_data.config->general.skin_updater) {
         skin_updater.start();
     }
 

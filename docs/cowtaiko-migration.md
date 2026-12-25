@@ -74,3 +74,4 @@ YataiDONに既にあるものは、設定・スキンでCowTaiko寄りにする:
   をローカルコピーして両方入れた状態にした（ダウンロードなし）。
   有効スキンは PyTaikoGreen、ニジイロは設定から切り替え可能。
 - Skin auto-update is disabled by default (`skin_updater = false`): no startup/title check and no 'Updating skin' overlay. Set `skin_updater = true` in config.toml to opt in manually.
+- Startup only checks that PyTaikoGreen and YataiDONNijiiro are installed (`src/libs/file/skin_catalog.h`); missing skins are downloaded in the background (or via onboarding when no usable skin exists), installed skins are not update-checked. Song-select song-number drawing is null-guarded for skins without a `song_num` text entry (PyTaikoGreen).

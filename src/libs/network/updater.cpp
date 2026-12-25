@@ -693,6 +693,7 @@ void Updater::run(std::function<void()> pass) {
     started_ = true;
     running_ = true;
     any_updated_ = false;
+    downloading_ = false;
     stop_ = false;
     thread_ = std::thread([this, pass = std::move(pass)] {
 #ifdef _WIN32
@@ -732,6 +733,8 @@ void Updater::download(std::vector<Request> requests) {
     }
     started_ = true;
     running_ = true;
+    any_updated_ = false;
+    downloading_ = true;
     stop_ = false;
     thread_ = std::thread([this, requests = std::move(requests)] {
         for (const Request& r : requests) {
@@ -767,7 +770,9 @@ bool Updater::finished() {
 }
 
 bool Updater::applying_updates() {
-    return running_.load() && any_updated_.load();
+    // A missing-skin download runs in the background and must not block the loading screen;
+    // only an update pass over the loaded skin does.
+    return running_.load() && any_updated_.load() && !downloading_.load();
 }
 
 bool Updater::updated_this_pass() {
@@ -779,6 +784,7 @@ Updater::Status Updater::snapshot() {
     s.running = running_.load();
     s.finished = finished();
     s.any_updated = any_updated_.load();
+    s.downloading = downloading_.load();
     std::scoped_lock lock(status_mutex_);
     s.current_skin = current_skin_;
     s.current_file = current_file_;
