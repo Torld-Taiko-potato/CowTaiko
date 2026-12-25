@@ -276,6 +276,8 @@
     <Compile Include="Common\CSongLists.cs" />
     <Compile Include="Common\CCabinet.cs" />
     <Compile Include="Common\CDan.cs" />
+    <Compile Include="Common\CMode.cs" />
+    <Compile Include="Common\CPlayerData.cs" />
     <Compile Include="Common\CDemoSongs.cs" />
     <Compile Include="Common\CSongSearch.cs" />
     <Compile Include="Common\TJAPlayer3.cs" />

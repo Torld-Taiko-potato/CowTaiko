@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using TJAPlayer3.Common;
 using System.IO;
 using System.Diagnostics;
@@ -249,9 +249,27 @@ namespace TJAPlayer3
                             { "Score", p.nスコア }
                         };
                         CDanSession.Current.RecordResult(vals, p.fゲージ);
+                        if (CDanSession.Current.IsFinished)
+                            CPlayerData.Instance.RecordDan(
+                                CDanSession.Current.Data.DanMiniPlateText,
+                                CDanSession.Current.FinalJudge);
                     }
                 }
                 catch { }
+                // CowTaiko: official-mode clear / full-combo / Cow coins.
+                try
+                {
+                    if (CMode.Current == CMode.Official)
+                    {
+                        var p2 = this.st演奏記録[0];
+                        bool fc = (p2.nMiss数 + p2.nPoor数) == 0;
+                        if (p2.fゲージ >= 80f)
+                            CPlayerData.Instance.RecordClear(
+                                TJAPlayer3.DTX.TITLE, fc, fc ? 30 : 10);
+                    }
+                }
+                catch { }
+
                 // Discord Presenseの更新
                 Discord.UpdatePresence(TJAPlayer3.DTX.TITLE + ".tja", Properties.Discord.Stage_Result + (TJAPlayer3.ConfigIni.b太鼓パートAutoPlay == true ? " (" + Properties.Discord.Info_IsAuto + ")" : ""), TJAPlayer3.StartupTime);
 

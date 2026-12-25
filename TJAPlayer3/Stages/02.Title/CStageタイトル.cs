@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -165,6 +165,14 @@ namespace TJAPlayer3
                     catch (Exception e) { Trace.TraceError(e.ToString()); this.txEntry = null; }
                 }
 
+                // CowTaiko: F10 cycles Creative / ESE / Official mode.
+                if (TJAPlayer3.Input管理.Keyboard.bキーが押された((int)Key.F10))
+                {
+                    CMode.Next();
+                    TJAPlayer3.Skin.sound変更音.t再生する();
+                    this.dt開始時刻 = DateTime.Now;
+                }
+
                 if (this.bデモ中)
                 {
                     // Demo (attract): don / ka / Enter -> player entry.
@@ -241,6 +249,8 @@ namespace TJAPlayer3
                     TJAPlayer3.Tx.Title_Background?.t2D描画(TJAPlayer3.app.Device, 0, 0);
 
                 DrawTimer();
+                try { TJAPlayer3.act文字コンソール.tPrint(8, 8, C文字コンソール.Eフォント種別.白,
+                    "MODE:" + CMode.AsciiName(CMode.Current) + " [F10]  DAN: select screen [F11]"); } catch { }
                 if (this.txMessage != null && DateTime.Now < this.dt未実装表示期限)
                     this.txMessage.t2D描画(TJAPlayer3.app.Device, 440, 300);
             }

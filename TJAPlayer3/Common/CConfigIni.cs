@@ -851,7 +851,15 @@ namespace TJAPlayer3
 		public int nRisky;						// #23559 2011.6.20 yyagi Riskyでの残ミス数。0で閉店
 		public bool bIsAllowedDoubleClickFullscreen;	// #26752 2011.11.27 yyagi ダブルクリックしてもフルスクリーンに移行しない
 		public STAUTOPLAY bAutoPlay;
-		public int nCabinetMode = 0;				// DonkatsuBeat: cabinet presentation (0=Color, 1=Nijiiro)
+		public int nCabinetMode = 0;
+	public int nSongMode = 0;				// CowTaiko: 0=Creative, 1=ESE, 2=Official (F10 cycles)
+	public string strModePathCreative = @"F:\TaikoNauts-Beta-20260408\publish\songs\創作譜面（ワイ）\";
+	public string strModePathESE = @"F:\TaikoNauts-Beta-20260408\publish\songs\本家譜面\";
+	public string strModePathOfficial = @"CowTaikoOfficial\";
+	public string strModeDanPathCreative = @"F:\TaikoNauts-Beta-20260408\publish\songs\2027前半創作段位\";
+	public string strModeDanPathESE = "";
+	public string strModeDanPathOfficial = @"CowTaikoOfficial\Dan\";
+	public string strOfficialChartsUrl = "https://github.com/Torld-Taiko-potato/taiko-charts";				// DonkatsuBeat: cabinet presentation (0=Color, 1=Nijiiro)
 		public int nSoundDeviceType;				// #24820 2012.12.23 yyagi 出力サウンドデバイス(0=ACM(にしたいが設計がきつそうならDirectShow), 1=ASIO, 2=WASAPI)
 		public int nWASAPIBufferSizeMs;				// #24820 2013.1.15 yyagi WASAPIのバッファサイズ
 //		public int nASIOBufferSizeMs;				// #24820 2012.12.28 yyagi ASIOのバッファサイズ
@@ -1500,6 +1508,15 @@ namespace TJAPlayer3
 			sw.WriteLine();
             sw.WriteLine( "; DonkatsuBeat cabinet mode (0: Color, 1: Nijiiro). F9 toggles in entry / song select." );
             sw.WriteLine( "CabinetMode={0}", this.nCabinetMode );
+            sw.WriteLine( "; CowTaiko song mode (0: Creative, 1: ESE, 2: Official). F10 cycles in entry / song select." );
+            sw.WriteLine( "SongMode={0}", this.nSongMode );
+            sw.WriteLine( "ModePathCreative={0}", this.strModePathCreative );
+            sw.WriteLine( "ModePathESE={0}", this.strModePathESE );
+            sw.WriteLine( "ModePathOfficial={0}", this.strModePathOfficial );
+            sw.WriteLine( "ModeDanPathCreative={0}", this.strModeDanPathCreative );
+            sw.WriteLine( "ModeDanPathESE={0}", this.strModeDanPathESE );
+            sw.WriteLine( "ModeDanPathOfficial={0}", this.strModeDanPathOfficial );
+            sw.WriteLine( "OfficialChartsUrl={0}", this.strOfficialChartsUrl );
             sw.WriteLine();
             sw.WriteLine("; 事前画像描画機能を使うかどうか。(0: OFF, 1: ON)");
             sw.WriteLine("; Use pre-textures render.");
@@ -2199,6 +2216,24 @@ namespace TJAPlayer3
                                             #endregion
 
                                             #region [ WASAPI/ASIO関係 ]
+                                            else if ( str3.Equals( "SongMode" ) )
+										{
+											if ( str4 != null && str4.Trim().Equals( "ESE", StringComparison.OrdinalIgnoreCase ) )
+												this.nSongMode = 1;
+											else if ( str4 != null && str4.Trim().Equals( "Official", StringComparison.OrdinalIgnoreCase ) )
+												this.nSongMode = 2;
+											else if ( str4 != null && str4.Trim().Equals( "Creative", StringComparison.OrdinalIgnoreCase ) )
+												this.nSongMode = 0;
+											else
+												this.nSongMode = C変換.n値を文字列から取得して範囲内に丸めて返す( str4, 0, 2, this.nSongMode );
+										}
+										else if ( str3.Equals( "ModePathCreative" ) ) { this.strModePathCreative = str4; }
+										else if ( str3.Equals( "ModePathESE" ) ) { this.strModePathESE = str4; }
+										else if ( str3.Equals( "ModePathOfficial" ) ) { this.strModePathOfficial = str4; }
+										else if ( str3.Equals( "ModeDanPathCreative" ) ) { this.strModeDanPathCreative = str4; }
+										else if ( str3.Equals( "ModeDanPathESE" ) ) { this.strModeDanPathESE = str4; }
+										else if ( str3.Equals( "ModeDanPathOfficial" ) ) { this.strModeDanPathOfficial = str4; }
+										else if ( str3.Equals( "OfficialChartsUrl" ) ) { this.strOfficialChartsUrl = str4; }
                                             else if ( str3.Equals( "CabinetMode" ) )
 										{
 											if ( str4 != null && str4.Trim().Equals( "Nijiiro", StringComparison.OrdinalIgnoreCase ) )

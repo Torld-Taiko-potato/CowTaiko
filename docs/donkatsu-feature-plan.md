@@ -181,3 +181,35 @@ Reference: TaikoOne (read-only reference; no code or assets copied).
 - Not built here (user builds with F5 in VS). Screen check pending
   user: card layout, difficulty flow, cabinet differences, demo
   folder scan time and random playback.
+
+## Implemented (2026-12-25 night, part 9: song modes + dan select + official unlock foundation)
+- Song modes: Creative / ESE / CowTaiko official. F10 cycles in entry
+  and song select; Config SongMode + ModePathCreative/ESE/Official and
+  ModeDanPathCreative/ESE/Official. Switching rewrites TJAPath to the
+  mode folder and re-enumerates (song select refreshes on completion;
+  if enumeration is still running, the new path applies next time).
+  Defaults: creative/ESE/dan folders on F:, official =
+  <exe dir>\CowTaikoOfficial\ (manual placement for now;
+  OfficialChartsUrl records the taiko-charts repo, fetching is not
+  implemented yet). ESE charts are only read from the folder the user
+  fetched themselves; nothing is downloaded or redistributed.
+- Dan-i dojo: F11 in song select opens the dan list for the current
+  mode (dan.json under the mode dan folder, sorted by danIndex).
+  Ka/arrows move, don/Enter decides, Esc backs out. Deciding starts
+  a CDanSession and jumps to the first dan song in the current list
+  (by file name); don then starts it through the normal difficulty
+  flow. After each result the session records and returning to song
+  select jumps to the next dan song; after the last song the
+  red/gold/fail result is shown and recorded. If a dan song is not
+  in the current list, a message is shown and the session aborts.
+  ESE/official dan folders are read the same way when present.
+- Official unlock foundation: per-chart conditions in JSON
+  (<official folder>\unlock.json {"charts":[...]} or chart.json
+  sidecars) with types clear / fullcombo / dan / coin / date.
+  Player state is local only (<exe dir>\DonkatsuBeat\player-data.json:
+  cowCoins, unlocked/cleared/full-combo songs, dan clears, titles).
+  Official-mode clears record clear/full-combo and grant Cow coins
+  (10 clear / 30 full combo, gauge >= 80); dan passes record titles.
+  Purchase/lock display in song select is not wired yet.
+- Not built here (user builds with F5 in VS). Screen check pending:
+  F10 re-enumeration, F11 dan list and 3-song flow, mode persistence.

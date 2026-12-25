@@ -135,14 +135,86 @@ namespace TJAPlayer3
 				if( idx >= 0 ) this.act曲リスト.t曲へジャンプ( nodes[ idx ] );
 			}
 		}
+		// CowTaiko: dan-i dojo select overlay (F11) for the current mode.
+		private bool b段位選択中;
+		private List<CDanData> list段位;
+		private int n段位カーソル;
+		private string str段位メッセージ = "";
+		private void t段位選択開始()
+		{
+			this.list段位 = CMode.LoadDanList();
+			this.n段位カーソル = 0;
+			this.b段位選択中 = true;
+			this.str段位メッセージ = this.list段位.Count == 0
+				? "DAN: no dan.json in this mode folder" : "";
+		}
+		private bool t段位曲へジャンプ( string chartPath )
+		{
+			if( string.IsNullOrEmpty( chartPath ) ) return false;
+			string file = System.IO.Path.GetFileName( chartPath );
+			C曲リストノード found = null;
+			Action<List<C曲リストノード>> walk = null;
+			walk = ( list ) =>
+			{
+				if( list == null || found != null ) return;
+				foreach( var n in list )
+				{
+					if( n.eノード種別 == C曲リストノード.Eノード種別.SCORE && n.arスコア != null )
+						foreach( var sc in n.arスコア )
+							if( sc != null && sc.ファイル情報 != null
+								&& string.Equals( System.IO.Path.GetFileName( sc.ファイル情報.ファイルの絶対パス ), file, StringComparison.OrdinalIgnoreCase ) )
+							{ found = n; return; }
+					if( n.list子リスト != null ) walk( n.list子リスト );
+					if( found != null ) return;
+				}
+			};
+			walk( TJAPlayer3.Songs管理.list曲ルート );
+			if( found == null ) return false;
+			this.act曲リスト.t曲へジャンプ( found );
+			return true;
+		}
+		private void t段位決定()
+		{
+			if( this.list段位 == null || this.list段位.Count == 0 ) { this.b段位選択中 = false; return; }
+			var dan = this.list段位[ this.n段位カーソル ];
+			CDanSession.Start( dan );
+			this.b段位選択中 = false;
+			if( !this.t段位曲へジャンプ( CDanSession.Current.NextSongPath ) )
+			{
+				this.str段位メッセージ = "DAN song not in list: " + System.IO.Path.GetFileName( CDanSession.Current.NextSongPath ?? "" );
+				CDanSession.Abort();
+			}
+			else
+			{
+				this.str段位メッセージ = "DAN START: " + dan.DanMiniPlateText + " 1/" + dan.DanSongs.Count;
+				TJAPlayer3.Skin.sound決定音.t再生する();
+			}
+		}
 		private void tDonkatsu表示()
 		{
 			try
 			{
 				string path = this.str現在の譜面パス();
 				bool fav = path != null && this.SongLists.IsFavorite( path );
-				string line = "CABINET:" + CCabinet.AsciiName + " [F9]  FAV:" + ( fav ? "ON" : "OFF" ) + " [F4]  RECENT:" + this.SongLists.Recent.Count + "  FAVS:" + this.SongLists.Favorites.Count + "  [F8]SEARCH";
+				string line = "MODE:" + CMode.AsciiName(CMode.Current) + " [F10] DAN[F11]  CABINET:" + CCabinet.AsciiName + " [F9]  FAV:" + ( fav ? "ON" : "OFF" ) + " [F4]  RECENT:" + this.SongLists.Recent.Count + "  FAVS:" + this.SongLists.Favorites.Count + "  [F8]SEARCH";
 				TJAPlayer3.act文字コンソール.tPrint( 8, 8, C文字コンソール.Eフォント種別.白, line );
+				if( !string.IsNullOrEmpty( this.str段位メッセージ ) )
+					TJAPlayer3.act文字コンソール.tPrint( 8, 48, C文字コンソール.Eフォント種別.赤, this.str段位メッセージ );
+				if( CDanSession.Current != null && !CDanSession.Current.IsFinished )
+					TJAPlayer3.act文字コンソール.tPrint( 8, 68, C文字コンソール.Eフォント種別.白, "DAN " + CDanSession.Current.ProgressText );
+				if( this.b段位選択中 && this.list段位 != null )
+				{
+					TJAPlayer3.act文字コンソール.tPrint( 8, 88, C文字コンソール.Eフォント種別.白,
+						"DAN SELECT (" + CMode.AsciiName(CMode.Current) + ") ka:move don:decide Esc:back" );
+					for( int i = 0; i < this.list段位.Count && i < 18; i++ )
+					{
+						var d = this.list段位[ i ];
+						string mark = i == this.n段位カーソル ? ">" : " ";
+						TJAPlayer3.act文字コンソール.tPrint( 8, 108 + i * 20,
+							i == this.n段位カーソル ? C文字コンソール.Eフォント種別.赤 : C文字コンソール.Eフォント種別.白,
+							mark + " " + d.DanMiniPlateText + " (" + d.DanSongs.Count + " songs)" );
+					}
+				}
 				if( this.bSearchMode )
 					TJAPlayer3.act文字コンソール.tPrint( 8, 28, C文字コンソール.Eフォント種別.赤, "SEARCH: " + this.strSearchQuery + "_" );
 			}
@@ -707,6 +779,26 @@ namespace TJAPlayer3
                 this.eフェードアウト完了時の戻り値 = E戻り値.継続;
 				this.bBGM再生済み = false;
 				this.b難易度選択中 = false;
+				this.b段位選択中 = false;
+				try
+				{
+					if( CDanSession.Current != null )
+					{
+						if( CDanSession.Current.IsFinished )
+						{
+							int j = CDanSession.Current.FinalJudge;
+							this.str段位メッセージ = "DAN RESULT: " + CDanSession.Current.Data.DanMiniPlateText
+								+ ( j >= 2 ? " GOLD" : j == 1 ? " RED" : " FAIL" );
+							CDanSession.Abort();
+						}
+						else if( CDanSession.Current.Index > 0 )
+						{
+							this.str段位メッセージ = "DAN NEXT: " + CDanSession.Current.ProgressText;
+							this.t段位曲へジャンプ( CDanSession.Current.NextSongPath );
+						}
+					}
+				}
+				catch { }
 				this.dt選曲タイマー開始 = DateTime.Now;
 				this.str選曲画面キー = null;
 				for( int i = 0; i < 4; i++ )
@@ -994,6 +1086,20 @@ namespace TJAPlayer3
                             this.ct背景スクロール用タイマー.n現在の値 = bgPos;
                         }
                         #endregion
+                        #region [ F10 モード切替 / F11 段位選択 (CowTaiko) ]
+                        if (TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.F10))
+                        {
+                            TJAPlayer3.Skin.sound変更音.t再生する();
+                            CMode.Next();
+                            this.str選曲画面キー = null;
+                        }
+                        if (!this.b難易度選択中 && TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.F11))
+                        {
+                            TJAPlayer3.Skin.sound変更音.t再生する();
+                            if (this.b段位選択中) this.b段位選択中 = false;
+                            else this.t段位選択開始();
+                        }
+                        #endregion
                         #region [ F4 お気に入り / Shift+F4 2Pオート ]
                         if (TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.F4))
                         {
@@ -1097,7 +1203,35 @@ namespace TJAPlayer3
                         }
                         #endregion
 
-                        if ( this.b難易度選択中 )
+                        if ( this.b段位選択中 )
+                        {
+                            if (TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.Escape))
+                            {
+                                this.b段位選択中 = false;
+                                TJAPlayer3.Skin.sound取消音.t再生する();
+                            }
+                            else
+                            {
+                                if (this.list段位 != null && this.list段位.Count > 0)
+                                {
+                                    if (TJAPlayer3.Pad.b押された(E楽器パート.DRUMS, Eパッド.LBlue)
+                                        || TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.UpArrow)
+                                        || TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.LeftArrow))
+                                        this.n段位カーソル = (this.n段位カーソル + this.list段位.Count - 1) % this.list段位.Count;
+                                    if (TJAPlayer3.Pad.b押された(E楽器パート.DRUMS, Eパッド.RBlue)
+                                        || TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.DownArrow)
+                                        || TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.RightArrow))
+                                        this.n段位カーソル = (this.n段位カーソル + 1) % this.list段位.Count;
+                                }
+                                if (TJAPlayer3.Pad.b押されたDGB(Eパッド.Decide)
+                                    || TJAPlayer3.Pad.b押されたDGB(Eパッド.LRed)
+                                    || TJAPlayer3.Pad.b押されたDGB(Eパッド.RRed)
+                                    || (TJAPlayer3.ConfigIni.bEnterがキー割り当てのどこにも使用されていない
+                                        && TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.Return)))
+                                    this.t段位決定();
+                            }
+                        }
+                        else if ( this.b難易度選択中 )
                         {
                             // DonkatsuBeat: difficulty cards.
                             // Ka left/right (or arrows) move, don /
