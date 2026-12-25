@@ -31,7 +31,7 @@
       "command": "C:\\msys64\\usr\\bin\\bash.exe",
       "args": [
         "-lc",
-        "export PATH=/mingw64/bin:/usr/local/bin:/usr/bin:$PATH && cmake --build build --parallel"
+        "export PATH=/mingw64/bin:/usr/local/bin:/usr/bin:$PATH && if [ ! -f build/build.ninja ]; then cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug; fi && cmake --build build --parallel"
       ],
       "options": {
         "cwd": "${workspaceFolder}",
@@ -48,10 +48,6 @@
       "problemMatcher": [
         "$gcc"
       ],
-      "dependsOn": [
-        "CowTaiko: configure (MINGW64)"
-      ],
-      "dependsOrder": "sequence",
       "group": {
         "kind": "build",
         "isDefault": true
