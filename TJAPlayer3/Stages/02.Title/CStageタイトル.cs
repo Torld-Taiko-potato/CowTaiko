@@ -560,6 +560,12 @@ namespace TJAPlayer3
                 g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
 
                 bool nijiiro = CCabinet.IsNijiiro;
+                // Nijiiro: temporary TaikoOne skin images
+                // (CNijiiroTempImages); code-drawn fallback.
+                bool imageBg = nijiiro
+                    && CNijiiroTempImages.TryDrawEntryBackground(g);
+                if (!imageBg)
+                {
                 using (var grad = new LinearGradientBrush(
                     new Rectangle(0, 0, 1280, 720),
                     CCabinet.EntryBgTop, CCabinet.EntryBgBottom, 90f))
@@ -577,6 +583,7 @@ namespace TJAPlayer3
                             g.DrawArc(pen, 140 - i * 28, -430 - i * 28, 1000 + i * 56, 1000 + i * 56, 15, 150);
                 }
                 g.FillRectangle(new SolidBrush(CCabinet.EntryGround), 0, 615, 1280, 105);
+                }
 
                 DrawOutlined(g, "DonkatsuBeat", 28, 14, 64f,
                     Color.White, CCabinet.HeaderOutline);
@@ -733,9 +740,14 @@ namespace TJAPlayer3
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
 
-                // Background (drawn, no assets). Color: sunset festival.
-                // Nijiiro: bright sky with a rainbow arc.
+                // Background. Color: sunset festival (drawn).
+                // Nijiiro: temporary TaikoOne skin images
+                // (CNijiiroTempImages), code-drawn fallback.
                 bool nijiiro = CCabinet.IsNijiiro;
+                bool imageBg = nijiiro
+                    && CNijiiroTempImages.TryDrawEntryBackground(g);
+                if (!imageBg)
+                {
                 using (var grad = new LinearGradientBrush(
                     new Rectangle(0, 0, 1280, 720),
                     CCabinet.EntryBgTop, CCabinet.EntryBgBottom, 90f))
@@ -768,6 +780,7 @@ namespace TJAPlayer3
                     });
                 }
                 g.FillRectangle(new SolidBrush(CCabinet.EntryGround), 0, 615, 1280, 105);
+                }
 
                 // Header
                 DrawOutlined(g, "プレイヤーエントリー", 28, 18, 54f,

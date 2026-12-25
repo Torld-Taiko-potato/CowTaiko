@@ -437,6 +437,12 @@ namespace TJAPlayer3
 				g.TextRenderingHint =
 					System.Drawing.Text.TextRenderingHint.AntiAlias;
 				bool nijiiro = CCabinet.IsNijiiro;
+				// Nijiiro: temporary TaikoOne skin images
+				// (CNijiiroTempImages); code-drawn fallback.
+				bool imageBg = nijiiro
+					&& CNijiiroTempImages.TryDrawSelectBackground( g );
+				if( !imageBg )
+				{
 				using( var grad = new System.Drawing.Drawing2D.LinearGradientBrush(
 					new Rectangle( 0, 0, 1280, 720 ),
 					CCabinet.SelectBgTop, CCabinet.SelectBgBottom, 90f ) )
@@ -459,6 +465,7 @@ namespace TJAPlayer3
 				}
 				g.FillRectangle( new SolidBrush( CCabinet.EntryGround ),
 					0, 615, 1280, 105 );
+				}
 
 				var node = this.r現在選択中の曲;
 				if( this.b難易度選択中 && node != null )

@@ -312,3 +312,39 @@ Reference: TaikoOne (read-only reference; no code or assets copied).
   in TJAP3, so no overlay was added there; Nijiiro palette is
   applied to entry/demo/select/difficulty. Screen check pending
   (user builds with F5 in VS).
+
+## Implemented (2026-12-25 night, part 13: temporary TaikoOne Nijiiro images)
+- The user relayed the TaikoOne author's permission to use
+  TaikoOne skin images TEMPORARILY, on the understanding that
+  they will be replaced with original CowTaiko assets later.
+  TaikoOne itself is never modified or pushed; images were
+  copied read-only from its Lumen folder. Only plain PNG files
+  were copied; encrypted .tbtex assets were not decrypted.
+- Copied into Test\System\NijiiroTemp\ (provenance:
+  TaikoOne\Lumen\... -> CowTaiko name):
+  - 04.Result\Nijiiro\background\bg_sky_clear.png -> entry_bg_sky.png
+  - 04.Result\Nijiiro\background\bg_fuji_clear.png -> entry_bg_fuji.png
+  - 04.Result\Nijiiro\background\bg_header.png -> entry_header.png
+  - 04.Result\Nijiiro\background\bg_cloud_clear_1.png -> entry_cloud.png
+  - 04.Result\Nijiiro\background\footer_1p.png -> entry_footer.png (copied, not wired yet)
+  - 0.Songs\SongsType\Honke\Bg.png -> select_bg.png
+  - 0.Songs\SongsType\Honke\Don.png -> select_don.png
+  - 0.Songs\SongsType\Honke\Katsu.png -> select_katsu.png
+  - ExternalSkins\Nijiiro-SimpleStyle\5_Background\Normal\Down\0\bg_nomal_a_02_00.png -> game_bg_down.png (copied, not wired yet)
+  - ExternalSkins\Nijiiro-SimpleStyle\5_Background\Normal\Down\0\bg_nomal_a_02_01.png -> game_bg_down2.png (copied, not wired yet)
+  - ExternalSkins\Nijiiro-SimpleStyle\5_Background\Normal\Up\0\donbg_a_06_1p_00.png -> game_donbg_1p.png (copied, not wired yet)
+- Common/CNijiiroTempImages.cs loads them from
+  <exe dir>\System\NijiiroTemp\ with caching; a missing image
+  falls back to the previous code-drawn look. Wired into the
+  Nijiiro entry/demo background (sky/fuji/header/cloud) and
+  the Nijiiro song-select/difficulty background (select_bg +
+  header + don/katsu corners). Menu bars, song rows and
+  difficulty cards stay code-drawn with text on top. Color
+  cabinet is unchanged. Game-screen images are copied ready
+  but not wired (lane/notes are skin-texture driven; wiring
+  them must not affect the Color cabinet).
+- TODO before any public release: replace every file in
+  Test\System\NijiiroTemp\ with original CowTaiko assets and
+  delete this temporary set.
+- Not built here (user builds with F5 in VS). Screen check
+  pending: entry/demo/select/difficulty image backgrounds.

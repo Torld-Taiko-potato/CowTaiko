@@ -275,7 +275,8 @@
     <Compile Include="Common\CActFlushGPU.cs" />
     <Compile Include="Common\CConfigIni.cs" />
     <Compile Include="Common\CSongLists.cs" />
-    <Compile Include="Common\CCabinet.cs" />
+    <Compile Include="Common\CCabinet.cs" />
+    <Compile Include="Common\CNijiiroTempImages.cs" />
     <Compile Include="Common\CDan.cs" />
     <Compile Include="Common\CMode.cs" />
     <Compile Include="Common\CPlayerData.cs" />
