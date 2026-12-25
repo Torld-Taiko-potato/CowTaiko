@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="12.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Release</Configuration>
@@ -107,6 +107,7 @@
     <Reference Include="System.Configuration" />
     <Reference Include="System.Data" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.IO.Compression" />
     <Reference Include="System.Net" />
     <Reference Include="System.Net.Http" />
     <Reference Include="System.Numerics" />
@@ -278,6 +279,7 @@
     <Compile Include="Common\CDan.cs" />
     <Compile Include="Common\CMode.cs" />
     <Compile Include="Common\CPlayerData.cs" />
+    <Compile Include="Common\CCowPack.cs" />
     <Compile Include="Common\CDemoSongs.cs" />
     <Compile Include="Common\CSongSearch.cs" />
     <Compile Include="Common\TJAPlayer3.cs" />

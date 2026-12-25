@@ -213,3 +213,42 @@ Reference: TaikoOne (read-only reference; no code or assets copied).
   Purchase/lock display in song select is not wired yet.
 - Not built here (user builds with F5 in VS). Screen check pending:
   F10 re-enumeration, F11 dan list and 3-song flow, mode persistence.
+
+## Implemented (2026-12-25 night, part 10: .cowpack encrypted official packs)
+- Canonical checkout moved to C:\Users\yoshi\source\repos\CowTaiko
+  (user's clone). DonkatsuBeat's unpushed mode/dan/unlock commit
+  (505cace) was fetched into it locally (fast-forward, no push);
+  Test\Config.ini and Test\DonkatsuBeat\ were copied over.
+  DonkatsuBeat folder is kept as-is, no longer canonical.
+- .cowpack format v1 (Common/CCowPack.cs): magic COWP0001,
+  salt|iv|HMAC-SHA256|AES-256-CBC ciphertext of a ZIP containing
+  the chart files + cowpack-manifest.json ({version, createdUtc,
+  songs:[{id,tja}]}). Encrypt-then-MAC; keys PBKDF2-derived from an
+  embedded passphrase + per-pack salt. Decryption is in memory
+  only; plaintext .tja/audio are never written to disk.
+- KEY MANAGEMENT WARNING: the passphrase is embedded in the exe
+  (lightly XOR-obfuscated). Anyone who analyses the binary can
+  extract it and decrypt packs. This is casual-copy prevention /
+  obfuscation, NOT DRM. Protecting valuable content would need a
+  server issuing per-user keys and unlock state server-side.
+- Pack tool: TJAPlayer3.exe --cowpack-create <folder> <out.cowpack>
+  packs a folder recursively (skips .cowpack / player-data.json);
+  --cowpack-list <pack> lists songs. Both run without starting
+  the game. Put the resulting .cowpack under the official folder
+  (Test\CowTaikoOfficial\ by default) next to unlock.json.
+- Game side: song enumeration scans *.cowpack in each searched
+  folder and adds SCORE nodes addressed by cowpack: virtual paths
+  (cowpack:<pack path>|<entry>). CDTX reads chart text from the
+  pack in memory; BGM/WAVE audio is created from decrypted bytes
+  (CSound管理 byte[] overload; DirectSound ogg/mp3 images are
+  decoded to WAV PCM in memory via BASS no-sound device, WASAPI/
+  ASIO decode via BASS directly). Song-select preview does the
+  same. Loudness metadata is skipped for pack songs.
+- Known limits: BGIMAGE/BGMOVIE/PREIMAGE inside packs are not
+  loaded yet; dan.json inside packs is not read (dan folders stay
+  loose); switching sound device mid-session with pack sounds
+  loaded may fail to rebuild on DirectSound (ogg image vs WAV);
+  unlock purchase/lock display still not wired (part 9).
+- Not built here (user builds with F5 in VS). Screen check
+  pending: pack enumeration in official mode, preview, gameplay
+  audio on DirectSound, --cowpack-create/list dialogs.

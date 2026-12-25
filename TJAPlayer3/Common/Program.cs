@@ -60,6 +60,55 @@ namespace TJAPlayer3
 
         private static void MainImpl()
 		{
+            // CowTaiko pack tool:
+            //   TJAPlayer3.exe --cowpack-create <folder> <output.cowpack>
+            //   TJAPlayer3.exe --cowpack-list <pack.cowpack>
+            // Runs without starting the game (no mutex / DLL checks).
+            string[] args = Environment.GetCommandLineArgs();
+            if (args.Length >= 2 && args[1] == "--cowpack-create")
+            {
+                if (args.Length < 4)
+                {
+                    MessageBox.Show("Usage: --cowpack-create <folder> <output.cowpack>",
+                        "CowTaiko cowpack");
+                    return;
+                }
+                try
+                {
+                    int songs = Common.CCowPack.CreateFromFolder(args[2], args[3]);
+                    MessageBox.Show(
+                        string.Format("Created {0} ({1} songs)", args[3], songs),
+                        "CowTaiko cowpack");
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(ex.ToString(), "CowTaiko cowpack: create failed");
+                }
+                return;
+            }
+            if (args.Length >= 2 && args[1] == "--cowpack-list")
+            {
+                if (args.Length < 3)
+                {
+                    MessageBox.Show("Usage: --cowpack-list <pack.cowpack>",
+                        "CowTaiko cowpack");
+                    return;
+                }
+                try
+                {
+                    var pack = Common.CCowPack.Load(args[2]);
+                    var sb = new System.Text.StringBuilder();
+                    sb.AppendLine(string.Format("{0} songs", pack.Songs.Count));
+                    foreach (var song in pack.Songs) sb.AppendLine(song.Tja);
+                    MessageBox.Show(sb.ToString(), "CowTaiko cowpack");
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(ex.ToString(), "CowTaiko cowpack: list failed");
+                }
+                return;
+            }
+
             // DonkatsuBeat: update check disabled (fork; no upstream update dialog).
             // UpdateChecker.CheckForAndOfferUpdate();
 

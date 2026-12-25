@@ -1355,7 +1355,21 @@ namespace TJAPlayer3
                 {
                     try
                     {
-                        cwav.rSound[i] = TJAPlayer3.Sound管理.tサウンドを生成する(str, ESoundGroup.SongPlayback);
+                        if (Common.CCowPack.IsVirtualPath(this.strフォルダ名))
+                        {
+                            // CowTaiko: audio inside a .cowpack, decrypted in memory.
+                            string packPath, entryDir;
+                            Common.CCowPack.TryParseVirtualPath(this.strフォルダ名, out packPath, out entryDir);
+                            string entry = Common.CCowPack.ResolveEntry(this.strフォルダ名, cwav.strファイル名);
+                            byte[] audio = Common.CCowPack.LoadCached(packPath).GetEntryBytes(entry);
+                            if (audio == null)
+                                throw new FileNotFoundException("cowpack entry not found: " + entry);
+                            cwav.rSound[i] = TJAPlayer3.Sound管理.tサウンドを生成する(audio, ESoundGroup.SongPlayback);
+                        }
+                        else
+                        {
+                            cwav.rSound[i] = TJAPlayer3.Sound管理.tサウンドを生成する(str, ESoundGroup.SongPlayback);
+                        }
 
                         if (!TJAPlayer3.ConfigIni.bDynamicBassMixerManagement)
                         {
@@ -1656,6 +1670,31 @@ namespace TJAPlayer3
         public void t入力(string strファイル名, bool bヘッダのみ, double db再生速度, int nBGMAdjust, int nReadVersion, int nPlayerSide, bool bSession)
         {
             this.bヘッダのみ = bヘッダのみ;
+            if (Common.CCowPack.IsVirtualPath(strファイル名))
+            {
+                // CowTaiko: chart inside a .cowpack, decrypted in memory.
+                // Plaintext is never written to disk.
+                try
+                {
+                    this.nPlayerSide = nPlayerSide;
+                    this.bSession譜面を読み込む = bSession;
+                    string packPath, entry;
+                    Common.CCowPack.TryParseVirtualPath(strファイル名, out packPath, out entry);
+                    string text = Common.CCowPack.LoadCached(packPath).GetEntryText(entry);
+                    if (text == null)
+                        throw new FileNotFoundException("cowpack entry not found: " + entry);
+                    this.strファイル名の絶対パス = strファイル名;
+                    this.strファイル名 = Path.GetFileName(entry);
+                    this.strフォルダ名 = Common.CCowPack.VirtualFolderOf(strファイル名);
+                    this.t入力_全入力文字列から(text, text, db再生速度, nBGMAdjust);
+                }
+                catch (Exception ex)
+                {
+                    Trace.TraceError("cowpack chart load failed: " + strファイル名);
+                    Trace.TraceError(ex.ToString());
+                }
+                return;
+            }
             this.strファイル名の絶対パス = Path.GetFullPath(strファイル名);
             this.strファイル名 = Path.GetFileName(this.strファイル名の絶対パス);
             this.strフォルダ名 = Path.GetDirectoryName(this.strファイル名の絶対パス) + @"\";
@@ -3623,10 +3662,13 @@ namespace TJAPlayer3
                     n位置 = this.n無限管理PAN[this.n内部番号WAV1to],
                     SongVol = this.SongVol,
                     SongLoudnessMetadata = this.SongLoudnessMetadata,
-                    strファイル名 = CDTXCompanionFileFinder.FindFileName(this.strフォルダ名, strファイル名, dansongs.FileName),
+                    strファイル名 = Common.CCowPack.IsVirtualPath(this.strフォルダ名)
+                        ? dansongs.FileName
+                        : CDTXCompanionFileFinder.FindFileName(this.strフォルダ名, strファイル名, dansongs.FileName),
                     strコメント文 = "TJA BGM"
                 };
-                dansongs.Wave.SongLoudnessMetadata = LoudnessMetadataScanner.LoadForAudioPath(dansongs.Wave.strファイル名);
+                if (!Common.CCowPack.IsVirtualPath(this.strフォルダ名))
+                    dansongs.Wave.SongLoudnessMetadata = LoudnessMetadataScanner.LoadForAudioPath(dansongs.Wave.strファイル名);
                 List_DanSongs.Add(dansongs);
                 this.listWAV.Add(this.n内部番号WAV1to, dansongs.Wave);
                 this.n内部番号WAV1to++;
@@ -4322,7 +4364,11 @@ namespace TJAPlayer3
                 }
                 else
                 {
-                    this.strBGM_PATH = CDTXCompanionFileFinder.FindFileName(this.strフォルダ名, strファイル名, strCommandParam);
+                    // CowTaiko: inside a .cowpack the WAVE name is a pack
+                    // entry name; do not probe the file system for it.
+                    this.strBGM_PATH = Common.CCowPack.IsVirtualPath(this.strフォルダ名)
+                        ? strCommandParam
+                        : CDTXCompanionFileFinder.FindFileName(this.strフォルダ名, strファイル名, strCommandParam);
                     //tbWave.Text = strCommandParam;
                     if (this.listWAV != null)
                     {
@@ -4330,8 +4376,11 @@ namespace TJAPlayer3
                         //                           TJAP3 is either launching, enumerating songs, or is about to
                         //                           begin playing a song. If metadata is available, we want it now.
                         //                           If is not yet available then we wish to queue scanning.
-                        var absoluteBgmPath = Path.Combine(this.strフォルダ名, this.strBGM_PATH);
-                        this.SongLoudnessMetadata = LoudnessMetadataScanner.LoadForAudioPath(absoluteBgmPath);
+                        if (!Common.CCowPack.IsVirtualPath(this.strフォルダ名))
+                        {
+                            var absoluteBgmPath = Path.Combine(this.strフォルダ名, this.strBGM_PATH);
+                            this.SongLoudnessMetadata = LoudnessMetadataScanner.LoadForAudioPath(absoluteBgmPath);
+                        }
 
                         var wav = new CWAV()
                         {

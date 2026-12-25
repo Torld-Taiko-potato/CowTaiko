@@ -164,15 +164,25 @@ namespace TJAPlayer3
 				try
                 {
                     strPreviewFilename = cスコア.ファイル情報.フォルダの絶対パス + cスコア.譜面情報.strBGMファイル名;
-                    this.sound = TJAPlayer3.Sound管理.tサウンドを生成する( strPreviewFilename, ESoundGroup.SongPreview );
-
-                    // 2018-08-27 twopointzero - DO attempt to load (or queue scanning) loudness metadata here.
-                    //                           Initialization, song enumeration, and/or interactions may have
-                    //                           caused background scanning and the metadata may now be available.
-                    //                           If is not yet available then we wish to queue scanning.
-                    var loudnessMetadata = cスコア.譜面情報.SongLoudnessMetadata
-                                           ?? LoudnessMetadataScanner.LoadForAudioPath(strPreviewFilename);
-                    TJAPlayer3.SongGainController.Set( cスコア.譜面情報.SongVol, loudnessMetadata, this.sound );
+                    if (Common.CCowPack.IsVirtualPath(cスコア.ファイル情報.フォルダの絶対パス))
+                    {
+                        // CowTaiko: preview audio inside a .cowpack, decrypted in memory only.
+                        string packPath, entryDir;
+                        Common.CCowPack.TryParseVirtualPath(cスコア.ファイル情報.フォルダの絶対パス, out packPath, out entryDir);
+                        string entry = Common.CCowPack.ResolveEntry(cスコア.ファイル情報.フォルダの絶対パス, cスコア.譜面情報.strBGMファイル名);
+                        byte[] audio = Common.CCowPack.LoadCached(packPath).GetEntryBytes(entry);
+                        if (audio == null)
+                            throw new System.IO.FileNotFoundException("cowpack entry not found: " + entry);
+                        this.sound = TJAPlayer3.Sound管理.tサウンドを生成する( audio, ESoundGroup.SongPreview );
+                        TJAPlayer3.SongGainController.Set( cスコア.譜面情報.SongVol, cスコア.譜面情報.SongLoudnessMetadata, this.sound );
+                    }
+                    else
+                    {
+                        this.sound = TJAPlayer3.Sound管理.tサウンドを生成する( strPreviewFilename, ESoundGroup.SongPreview );
+                        var loudnessMetadata = cスコア.譜面情報.SongLoudnessMetadata
+                                               ?? LoudnessMetadataScanner.LoadForAudioPath(strPreviewFilename);
+                        TJAPlayer3.SongGainController.Set( cスコア.譜面情報.SongVol, loudnessMetadata, this.sound );
+                    }
 
                     this.sound.t再生を開始する( true );
                     if( long再生位置 == -1 )

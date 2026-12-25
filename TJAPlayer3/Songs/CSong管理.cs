@@ -139,6 +139,64 @@ namespace TJAPlayer3
 
 			DirectoryInfo info = new DirectoryInfo( str基点フォルダ );
 
+			// CowTaiko: encrypted official-chart packs (.cowpack) in this
+			// folder. Each pack song becomes a SCORE node addressed by a
+			// cowpack: virtual path; chart/audio stay encrypted on disk
+			// and are decrypted in memory only (see Common/CCowPack.cs).
+			try
+			{
+				foreach( FileInfo packInfo in info.GetFiles( "*" + Common.CCowPack.Extension ) )
+				{
+					try
+					{
+						var pack = Common.CCowPack.LoadCached( packInfo.FullName );
+						foreach( var song in pack.Songs )
+						{
+							string virtualPath = Common.CCowPack.MakeVirtualPath( packInfo.FullName, song.Tja );
+							CDTX packDtx = new CDTX( virtualPath, false, 1.0, 0, 0 );
+							C曲リストノード packNode = new C曲リストノード();
+							packNode.eノード種別 = C曲リストノード.Eノード種別.SCORE;
+							bool added = false;
+							for( int n = 0; n < (int)Difficulty.Total; n++ )
+							{
+								if( !packDtx.b譜面が存在する[ n ] ) continue;
+								packNode.nスコア数++;
+								packNode.r親ノード = node親;
+								packNode.strBreadcrumbs = ( packNode.r親ノード == null )
+									? virtualPath
+									: packNode.r親ノード.strBreadcrumbs + " > " + virtualPath;
+								packNode.strタイトル = packDtx.TITLE;
+								packNode.strサブタイトル = packDtx.SUBTITLE;
+								packNode.strジャンル = packDtx.GENRE;
+								packNode.nLevel = packDtx.LEVELtaiko;
+								packNode.arスコア[ n ] = new Cスコア();
+								packNode.arスコア[ n ].ファイル情報.ファイルの絶対パス = virtualPath;
+								packNode.arスコア[ n ].ファイル情報.フォルダの絶対パス =
+									Common.CCowPack.VirtualFolderOf( virtualPath );
+								packNode.arスコア[ n ].ファイル情報.ファイルサイズ = packInfo.Length;
+								packNode.arスコア[ n ].ファイル情報.最終更新日時 = packInfo.LastWriteTime;
+								if( !added )
+								{
+									this.n検索されたスコア数++;
+									listノードリスト.Add( packNode );
+									this.n検索された曲ノード数++;
+									added = true;
+								}
+							}
+						}
+					}
+					catch( Exception e )
+					{
+						Trace.TraceError( "cowpack enumeration failed: " + packInfo.FullName );
+						Trace.TraceError( e.ToString() );
+					}
+				}
+			}
+			catch( Exception e )
+			{
+				Trace.TraceError( e.ToString() );
+			}
+
 			if( TJAPlayer3.ConfigIni.bLog曲検索ログ出力 )
 				Trace.TraceInformation( "基点フォルダ: " + str基点フォルダ );
 
@@ -844,7 +902,7 @@ namespace TJAPlayer3
 							#region [ DTX ファイルのヘッダだけ読み込み、Cスコア.譜面情報 を設定する ]
 							//-----------------
 							string path = c曲リストノード.arスコア[ i ].ファイル情報.ファイルの絶対パス;
-							if( File.Exists( path ) )
+							if( File.Exists( path ) || Common.CCowPack.IsVirtualPath( path ) )
 							{
 								try
 								{

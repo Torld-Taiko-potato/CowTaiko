@@ -313,6 +313,111 @@ namespace FDK
 			return SoundDevice.tサウンドを作成する( filename, soundGroup );
 		}
 
+		// CowTaiko: create a sound from an in-memory audio image
+		// (e.g. decrypted from a .cowpack). Plaintext audio is never
+		// written to disk. WASAPI/ASIO decode the image via BASS
+		// directly; DirectSound only accepts WAV PCM images, so
+		// ogg/mp3 images are decoded to WAV PCM in memory first
+		// (BASS no-sound device). If that decode fails, this throws
+		// and the caller logs it (song plays silent on DirectSound).
+		public CSound tサウンドを生成する( byte[] byArrAudioImage, ESoundGroup soundGroup )
+		{
+			if( byArrAudioImage == null || byArrAudioImage.Length == 0 )
+			{
+				Trace.TraceWarning( "[i18n] Audio image is empty." );
+				return null;
+			}
+			if ( SoundDeviceType == ESoundDeviceType.Unknown )
+			{
+				throw new Exception( string.Format( "未対応の SoundDeviceType です。[{0}]", SoundDeviceType.ToString() ) );
+			}
+			byte[] image = byArrAudioImage;
+			if( SoundDeviceType == ESoundDeviceType.DirectSound && !IsRiffWave( image ) )
+			{
+				image = DecodeToWavImage( image );
+			}
+			var sound = new CSound( soundGroup );
+			SoundDevice.tサウンドを作成する( image, sound );
+			return sound;
+		}
+
+		private static bool IsRiffWave( byte[] image )
+		{
+			return image.Length >= 12
+				&& image[0] == 'R' && image[1] == 'I' && image[2] == 'F' && image[3] == 'F'
+				&& image[8] == 'W' && image[9] == 'A' && image[10] == 'V' && image[11] == 'E';
+		}
+
+		private static bool bBassDecodeDeviceInitialized = false;
+
+		private static byte[] DecodeToWavImage( byte[] byArrAudioImage )
+		{
+			if( !bBassDecodeDeviceInitialized )
+			{
+				// Device 0 = no sound output, decode only.
+				if( !Bass.BASS_Init( 0, 44100, BASSInit.BASS_DEVICE_DEFAULT, IntPtr.Zero ) )
+				{
+					throw new Exception( string.Format(
+						"BASS decode device init failed. [{0}]",
+						Bass.BASS_ErrorGetCode().ToString() ) );
+				}
+				bBassDecodeDeviceInitialized = true;
+			}
+			var hGC = GCHandle.Alloc( byArrAudioImage, GCHandleType.Pinned );
+			int stream = 0;
+			try
+			{
+				stream = Bass.BASS_StreamCreateFile(
+					hGC.AddrOfPinnedObject(), 0, byArrAudioImage.Length,
+					BASSFlag.BASS_STREAM_DECODE );
+				if( stream == 0 )
+				{
+					throw new Exception( string.Format(
+						"BASS decode stream failed. [{0}]",
+						Bass.BASS_ErrorGetCode().ToString() ) );
+				}
+				var info = Bass.BASS_ChannelGetInfo( stream );
+				int freq = info.freq;
+				int chans = info.chans;
+				using( var pcm = new MemoryStream() )
+				{
+					var buf = new byte[65536];
+					int read;
+					while( ( read = Bass.BASS_ChannelGetData( stream, buf, buf.Length ) ) > 0 )
+					{
+						pcm.Write( buf, 0, read );
+					}
+					byte[] pcmBytes = pcm.ToArray();
+					using( var wav = new MemoryStream() )
+					using( var bw = new BinaryWriter( wav ) )
+					{
+						int bitsPerSample = 16;
+						int blockAlign = chans * bitsPerSample / 8;
+						bw.Write( new byte[] { 0x52, 0x49, 0x46, 0x46 } ); // RIFF
+						bw.Write( (uint)( 36 + pcmBytes.Length ) );
+						bw.Write( new byte[] { 0x57, 0x41, 0x56, 0x45 } ); // WAVE
+						bw.Write( new byte[] { 0x66, 0x6D, 0x74, 0x20 } ); // fmt
+						bw.Write( (uint)16 );
+						bw.Write( (ushort)1 ); // PCM
+						bw.Write( (ushort)chans );
+						bw.Write( (uint)freq );
+						bw.Write( (uint)( freq * blockAlign ) );
+						bw.Write( (ushort)blockAlign );
+						bw.Write( (ushort)bitsPerSample );
+						bw.Write( new byte[] { 0x64, 0x61, 0x74, 0x61 } ); // data
+						bw.Write( (uint)pcmBytes.Length );
+						bw.Write( pcmBytes );
+						return wav.ToArray();
+					}
+				}
+			}
+			finally
+			{
+				if( stream != 0 ) Bass.BASS_StreamFree( stream );
+				hGC.Free();
+			}
+		}
+
 		public void tサウンドを破棄する( CSound csound )
 		{
 		    csound?.t解放する( true );			// インスタンスは存続→破棄にする。
