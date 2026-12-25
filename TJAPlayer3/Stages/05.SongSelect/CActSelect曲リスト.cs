@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -299,6 +299,14 @@ namespace TJAPlayer3
 			{
 				//this.t曲名バーの生成( i, this.stバー情報[ i ].strタイトル文字列, this.stバー情報[ i ].ForeColor, this.stバー情報[i].BackColor);
 			}
+		}
+		// DonkatsuBeat: jump selection to a node (search / favorites / recent).
+		public void t曲へジャンプ( C曲リストノード node )
+		{
+			if( node == null ) return;
+			this.r現在選択中の曲 = node;
+			this.t現在選択中の曲を元に曲バーを再構成する();
+			this.b選択曲が変更された = true;
 		}
 		public void t次に移動()
 		{

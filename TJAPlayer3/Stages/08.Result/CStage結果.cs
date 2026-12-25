@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using TJAPlayer3.Common;
 using System.IO;
 using System.Diagnostics;
 using FDK;
@@ -224,6 +225,33 @@ namespace TJAPlayer3
                 //---------------------
                 #endregion
 
+                // DonkatsuBeat: record recently played
+                try
+                {
+                    var playedScore = TJAPlayer3.stage選曲.r確定されたスコア;
+                    if (playedScore != null && true)
+                        new CSongLists(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DonkatsuBeat")).RecordPlayed(playedScore.ファイル情報.ファイルの絶対パス);
+                }
+                catch { }
+
+                // DonkatsuBeat: dan session record (foundation)
+                try
+                {
+                    if (CDanSession.Current != null)
+                    {
+                        var p = this.st演奏記録[0];
+                        var vals = new System.Collections.Generic.Dictionary<string, double>
+                        {
+                            { "Great", p.nPerfect数 },
+                            { "Good", p.nGreat数 + p.nGood数 },
+                            { "Miss", p.nMiss数 + p.nPoor数 },
+                            { "Roll", p.n連打数 },
+                            { "Score", p.nスコア }
+                        };
+                        CDanSession.Current.RecordResult(vals, p.fゲージ);
+                    }
+                }
+                catch { }
                 // Discord Presenseの更新
                 Discord.UpdatePresence(TJAPlayer3.DTX.TITLE + ".tja", Properties.Discord.Stage_Result + (TJAPlayer3.ConfigIni.b太鼓パートAutoPlay == true ? " (" + Properties.Discord.Info_IsAuto + ")" : ""), TJAPlayer3.StartupTime);
 

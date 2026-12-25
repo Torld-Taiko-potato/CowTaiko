@@ -1,10 +1,11 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Runtime.InteropServices;
 using System.Drawing;
 using System.Diagnostics;
 using FDK;
+using TJAPlayer3.Common;
 
 namespace TJAPlayer3
 {
@@ -92,6 +93,564 @@ namespace TJAPlayer3
 			}
 		}
 
+		// DonkatsuBeat: favorites / recent / search
+		private CSongLists songLists;
+		private bool bSearchMode;
+		private string strSearchQuery = "";
+		private CSongLists SongLists
+		{
+			get
+			{
+				if( this.songLists == null )
+					this.songLists = new CSongLists( System.IO.Path.Combine( AppDomain.CurrentDomain.BaseDirectory, "DonkatsuBeat" ) );
+				return this.songLists;
+			}
+		}
+		private string str現在の譜面パス()
+		{
+			var score = this.r現在選択中のスコア;
+			return ( score != null && true ) ? score.ファイル情報.ファイルの絶対パス : null;
+		}
+		private void t検索ジャンプ()
+		{
+			if( string.IsNullOrWhiteSpace( this.strSearchQuery ) ) return;
+			var nodes = new List<C曲リストノード>();
+			Action<List<C曲リストノード>> walk = null;
+			walk = ( list ) =>
+			{
+				if( list == null ) return;
+				foreach( var n in list )
+				{
+					if( n.eノード種別 == C曲リストノード.Eノード種別.SCORE ) nodes.Add( n );
+					if( n.list子リスト != null ) walk( n.list子リスト );
+				}
+			};
+			walk( TJAPlayer3.Songs管理.list曲ルート );
+			var titles = new List<string>();
+			foreach( var n in nodes ) titles.Add( n.strタイトル ?? "" );
+			var hits = CSongSearch.Filter( titles, this.strSearchQuery );
+			if( hits.Count > 0 )
+			{
+				int idx = titles.IndexOf( hits[ 0 ] );
+				if( idx >= 0 ) this.act曲リスト.t曲へジャンプ( nodes[ idx ] );
+			}
+		}
+		private void tDonkatsu表示()
+		{
+			try
+			{
+				string path = this.str現在の譜面パス();
+				bool fav = path != null && this.SongLists.IsFavorite( path );
+				string line = "CABINET:" + CCabinet.AsciiName + " [F9]  FAV:" + ( fav ? "ON" : "OFF" ) + " [F4]  RECENT:" + this.SongLists.Recent.Count + "  FAVS:" + this.SongLists.Favorites.Count + "  [F8]SEARCH";
+				TJAPlayer3.act文字コンソール.tPrint( 8, 8, C文字コンソール.Eフォント種別.白, line );
+				if( this.bSearchMode )
+					TJAPlayer3.act文字コンソール.tPrint( 8, 28, C文字コンソール.Eフォント種別.赤, "SEARCH: " + this.strSearchQuery + "_" );
+			}
+			catch { }
+		}
+
+
+		// DonkatsuBeat: YataiDON-style song select -> difficulty select.
+		// Reference (layout/flow only, no code or assets copied): genre
+		// board on top, song boards in a horizontal row (centre board
+		// open), don decides a song and opens the difficulty cards
+		// (もどる / かんたん / ふつう / むずかしい / おに / 裏おに with
+		// star levels), ka moves, don decides, Esc goes back. Remaining
+		// time and a song counter are shown; the timer is display-only
+		// (free play, no forced exit). The legacy list stays underneath
+		// as the selection engine (BOX entry, presound, F4/F8/F9), so
+		// existing behaviour is preserved if this overlay fails to draw.
+		private bool b難易度選択中;
+		private int n難易度カーソル;
+		private DateTime dt選曲タイマー開始 = DateTime.Now;
+		private DateTime dtカード移動時刻 = DateTime.MinValue;
+		private int nカード移動方向;
+		private CTexture tx選曲画面;
+		private string str選曲画面キー;
+		private static readonly string[] str難易度名 =
+			{ "かんたん", "ふつう", "むずかしい", "おに", "裏おに" };
+		private static readonly Color[] col難易度 =
+		{
+			Color.FromArgb(80, 190, 240), Color.FromArgb(120, 210, 90),
+			Color.FromArgb(250, 200, 60), Color.FromArgb(240, 70, 60),
+			Color.FromArgb(160, 80, 200)
+		};
+
+		private List<C曲リストノード> list兄弟ノード( C曲リストノード node )
+		{
+			if( node == null ) return null;
+			if( node.r親ノード != null
+				&& node.r親ノード.list子リスト != null
+				&& node.r親ノード.list子リスト.Count > 0 )
+				return node.r親ノード.list子リスト;
+			return TJAPlayer3.Songs管理.list曲ルート;
+		}
+		private bool b難易度あり( C曲リストノード node, int diff )
+		{
+			return node != null && diff >= 0 && diff < 5
+				&& node.arスコア != null
+				&& diff < node.arスコア.Length
+				&& node.arスコア[ diff ] != null;
+		}
+		private int n難易度レベル( C曲リストノード node, int diff )
+		{
+			try
+			{
+				if( node != null && node.nLevel != null
+					&& diff < node.nLevel.Length )
+					return node.nLevel[ diff ];
+			}
+			catch { }
+			return 0;
+		}
+		private void t難易度選択開始()
+		{
+			var node = this.r現在選択中の曲;
+			if( node == null ) return;
+			int cursor = this.n現在選択中の曲の難易度;
+			if( cursor < 0 || cursor > 4 || !this.b難易度あり( node, cursor ) )
+			{
+				cursor = 0;
+				for( int i = 0; i < 5; i++ )
+					if( this.b難易度あり( node, i ) ) { cursor = i; break; }
+			}
+			this.n難易度カーソル = cursor;
+			this.b難易度選択中 = true;
+			this.dt選曲タイマー開始 = DateTime.Now;
+			this.dtカード移動時刻 = DateTime.Now;
+			this.nカード移動方向 = 0;
+			this.str選曲画面キー = null;
+		}
+		private void t難易度選択取消()
+		{
+			this.b難易度選択中 = false;
+			this.dt選曲タイマー開始 = DateTime.Now;
+			this.str選曲画面キー = null;
+			TJAPlayer3.Skin.sound取消音.t再生する();
+		}
+		private void t難易度カーソル移動( int dir )
+		{
+			var node = this.r現在選択中の曲;
+			if( node == null ) return;
+			// Cursor positions: -1 = もどる, 0..4 = courses that exist.
+			int next = this.n難易度カーソル;
+			for( int step = 0; step < 7; step++ )
+			{
+				next += dir;
+				if( next < -1 || next > 4 )
+				{
+					if( !CCabinet.DiffCursorWraps ) return; // stop at ends
+					next = next < -1 ? 4 : -1;
+				}
+				if( next == -1 || this.b難易度あり( node, next ) )
+					break;
+			}
+			if( next == this.n難易度カーソル ) return;
+			this.n難易度カーソル = next;
+			this.dt選曲タイマー開始 = DateTime.Now;
+			this.dtカード移動時刻 = DateTime.Now;
+			this.nカード移動方向 = dir;
+			TJAPlayer3.Skin.soundカーソル移動音.t再生する();
+		}
+		private void t難易度決定()
+		{
+			if( this.n難易度カーソル < 0 )
+			{
+				this.t難易度選択取消();
+				return;
+			}
+			// Move the anchor difficulty to the chosen course using the
+			// existing cycler, then start through the legacy path.
+			for( int i = 0; i < 8
+				&& this.n現在選択中の曲の難易度 != this.n難易度カーソル; i++ )
+				this.act曲リスト.t難易度レベルをひとつ進める();
+			this.b難易度選択中 = false;
+			this.str選曲画面キー = null;
+			if( TJAPlayer3.Skin.sound曲決定音.b読み込み成功 )
+				TJAPlayer3.Skin.sound曲決定音.t再生する();
+			else
+				TJAPlayer3.Skin.sound決定音.t再生する();
+			this.t曲を選択する( this.n難易度カーソル );
+		}
+		private string str選曲画面キー生成()
+		{
+			var node = this.r現在選択中の曲;
+			if( node == null ) return "none";
+			var siblings = this.list兄弟ノード( node );
+			int index = siblings != null ? siblings.IndexOf( node ) : -1;
+			var sb = new StringBuilder();
+			sb.Append( CCabinet.AsciiName ).Append( '|' )
+				.Append( this.b難易度選択中 ? "diff" : "song" ).Append( '|' )
+				.Append( this.n難易度カーソル ).Append( '|' )
+				.Append( index ).Append( '/' )
+				.Append( siblings != null ? siblings.Count : 0 ).Append( '|' )
+				.Append( node.strタイトル ).Append( '|' )
+				.Append( node.strジャンル ).Append( '|' )
+				.Append( node.eノード種別 ).Append( '|' )
+				.Append( this.n現在選択中の曲の難易度 );
+			for( int i = 0; i < 5; i++ )
+				sb.Append( '|' ).Append( this.b難易度あり( node, i )
+					? this.n難易度レベル( node, i ).ToString() : "-" );
+			if( siblings != null && index >= 0 )
+				for( int o = -2; o <= 2; o++ )
+				{
+					int j = ( index + o ) % siblings.Count;
+					if( j < 0 ) j += siblings.Count;
+					sb.Append( '|' ).Append( siblings[ j ].strタイトル );
+				}
+			string path = this.str現在の譜面パス();
+			sb.Append( '|' ).Append( path != null
+				&& this.SongLists.IsFavorite( path ) ? "fav" : "" );
+			return sb.ToString();
+		}
+		private void t選曲画面表示()
+		{
+			try
+			{
+				string key = this.str選曲画面キー生成();
+				if( key != this.str選曲画面キー || this.tx選曲画面 == null )
+				{
+					using( var bmp = this.DrawSelectScreen() )
+					{
+						var tx = new CTexture( TJAPlayer3.app.Device, bmp,
+							TJAPlayer3.TextureFormat );
+						TJAPlayer3.t安全にDisposeする( ref this.tx選曲画面 );
+						this.tx選曲画面 = tx;
+					}
+					this.str選曲画面キー = key;
+				}
+				// Slide-in: Nijiiro snaps, Color swings (CCabinet).
+				double elapsed = ( DateTime.Now
+					- this.dtカード移動時刻 ).TotalMilliseconds;
+				int offset = 0;
+				if( elapsed < CCabinet.SelectCardAnimMs )
+				{
+					double t = 1.0 - elapsed / CCabinet.SelectCardAnimMs;
+					offset = (int)( this.nカード移動方向
+						* CCabinet.SelectCardAnimPx * t * t );
+				}
+				this.tx選曲画面.t2D描画( TJAPlayer3.app.Device, offset, 0 );
+				// Remaining time (display only; free play).
+				int remain = 90 - (int)( DateTime.Now
+					- this.dt選曲タイマー開始 ).TotalSeconds;
+				if( remain < 0 ) remain = 0;
+				TJAPlayer3.act文字コンソール.tPrint( 1160, 8,
+					remain < 10
+						? C文字コンソール.Eフォント種別.赤
+						: C文字コンソール.Eフォント種別.白,
+					"TIME " + remain );
+			}
+			catch( Exception e )
+			{
+				// Overlay failure must not break song select; the
+				// legacy list underneath remains usable.
+				Trace.TraceError( e.ToString() );
+				TJAPlayer3.t安全にDisposeする( ref this.tx選曲画面 );
+				this.str選曲画面キー = "error";
+			}
+		}
+		private Bitmap DrawSelectScreen()
+		{
+			var bmp = new Bitmap( 1280, 720 );
+			using( var g = Graphics.FromImage( bmp ) )
+			{
+				g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+				g.TextRenderingHint =
+					System.Drawing.Text.TextRenderingHint.AntiAlias;
+				bool nijiiro = CCabinet.IsNijiiro;
+				using( var grad = new System.Drawing.Drawing2D.LinearGradientBrush(
+					new Rectangle( 0, 0, 1280, 720 ),
+					CCabinet.SelectBgTop, CCabinet.SelectBgBottom, 90f ) )
+					g.FillRectangle( grad, 0, 0, 1280, 720 );
+				if( nijiiro )
+				{
+					Color[] rainbow =
+					{
+						Color.FromArgb( 150, 255, 80, 80 ),
+						Color.FromArgb( 150, 255, 160, 60 ),
+						Color.FromArgb( 150, 255, 230, 80 ),
+						Color.FromArgb( 150, 120, 220, 120 ),
+						Color.FromArgb( 150, 90, 180, 255 ),
+						Color.FromArgb( 150, 170, 120, 255 )
+					};
+					for( int i = 0; i < rainbow.Length; i++ )
+						using( var pen = new Pen( rainbow[ i ], 24 ) )
+							g.DrawArc( pen, 140 - i * 26, -430 - i * 26,
+								1000 + i * 52, 1000 + i * 52, 15, 150 );
+				}
+				g.FillRectangle( new SolidBrush( CCabinet.EntryGround ),
+					0, 615, 1280, 105 );
+
+				var node = this.r現在選択中の曲;
+				if( this.b難易度選択中 && node != null )
+					this.DrawDifficultyCards( g, node );
+				else
+					this.DrawSongCards( g, node );
+
+				g.FillRectangle( new SolidBrush( CCabinet.GuideBar ),
+					0, 618, 1280, 52 );
+				this.DrawSelectText( g,
+					this.b難易度選択中
+						? "フチでえらんで　面で決定　Escでもどる"
+						: "フチでえらんで　面で決定",
+					430, 626, 30f, Color.White, Color.Black );
+				this.DrawSelectText( g, "フリープレイ",
+					560, 678, 28f, Color.White, Color.Black );
+			}
+			return bmp;
+		}
+		private void DrawSongCards( Graphics g, C曲リストノード node )
+		{
+			this.DrawSelectText( g, "曲をえらぶ", 28, 14, 54f,
+				Color.White, CCabinet.HeaderOutline );
+			this.DrawSelectText( g, CCabinet.DisplayName + " [F9]",
+				930, 26, 32f, Color.White, CCabinet.HeaderOutline );
+			if( node == null )
+			{
+				this.DrawSelectText( g, "曲が見つかりません",
+					440, 300, 44f, Color.White, Color.Black );
+				return;
+			}
+			var siblings = this.list兄弟ノード( node );
+			int index = siblings != null ? siblings.IndexOf( node ) : -1;
+			string genre = !string.IsNullOrEmpty( node.strジャンル )
+				? node.strジャンル
+				: ( node.r親ノード != null
+					? node.r親ノード.strタイトル : "" );
+			// Genre board (top centre) + song counter.
+			var genreRect = new Rectangle( 340, 84, 600, 64 );
+			this.FillSelectBoard( g, genreRect, true );
+			this.DrawSelectFitted( g,
+				string.IsNullOrEmpty( genre ) ? "ジャンル" : genre,
+				genreRect.X + 24, genreRect.Y + 10, 38f,
+				genreRect.Width - 48, Color.Black );
+			if( siblings != null && index >= 0 )
+				this.DrawSelectText( g,
+					( index + 1 ) + " / " + siblings.Count,
+					1080, 96, 34f, Color.White, Color.Black );
+
+			int centerW = CCabinet.SelectCenterCardWidth;
+			int centerH = CCabinet.SelectCenterCardHeight;
+			int sideW = CCabinet.SelectSideCardWidth;
+			int gap = CCabinet.SelectCardGap;
+			int centerX = ( 1280 - centerW ) / 2;
+			int centerY = 190;
+			for( int o = -2; o <= 2; o++ )
+			{
+				C曲リストノード cardNode = node;
+				if( siblings != null && siblings.Count > 0 && index >= 0 )
+				{
+					int j = ( index + o ) % siblings.Count;
+					if( j < 0 ) j += siblings.Count;
+					cardNode = siblings[ j ];
+				}
+				else if( o != 0 ) continue;
+				bool center = o == 0;
+				int w = center ? centerW : sideW;
+				int h = center ? centerH : centerH - 70;
+				int x = center ? centerX
+					: centerX + ( o < 0
+						? o * ( sideW + gap ) - ( centerW - sideW )
+						: centerW + gap + ( o - 1 ) * ( sideW + gap ) );
+				int y = center ? centerY : centerY + 35;
+				var rect = new Rectangle( x, y, w, h );
+				this.FillSelectBoard( g, rect, center );
+				string kind = cardNode.eノード種別
+						== C曲リストノード.Eノード種別.BOX ? "フォルダ"
+					: cardNode.eノード種別
+						== C曲リストノード.Eノード種別.BACKBOX ? "もどる"
+					: cardNode.eノード種別
+						== C曲リストノード.Eノード種別.RANDOM ? "ランダム"
+					: cardNode.strジャンル;
+				if( !string.IsNullOrEmpty( kind ) )
+					this.DrawSelectFitted( g, kind, x + 20, y + 14,
+						center ? 28f : 22f, w - 40, Color.Gray );
+				this.DrawSelectFitted( g, cardNode.strタイトル ?? "",
+					x + 20, y + ( center ? 58 : 48 ),
+					center ? 52f : 34f, w - 40, Color.Black );
+				if( center && !string.IsNullOrEmpty( cardNode.strサブタイトル ) )
+					this.DrawSelectFitted( g, cardNode.strサブタイトル,
+						x + 20, y + 128, 26f, w - 40, Color.Gray );
+				if( center
+					&& cardNode.eノード種別
+						== C曲リストノード.Eノード種別.SCORE )
+				{
+					// Course chips with star levels on the open board.
+					int chipX = x + 20;
+					for( int i = 0; i < 5; i++ )
+					{
+						if( !this.b難易度あり( cardNode, i ) ) continue;
+						var chip = new Rectangle( chipX, y + h - 64, 92, 44 );
+						using( var path = this.SelectRounded( chip, 10 ) )
+						{
+							g.FillPath( new SolidBrush( col難易度[ i ] ), path );
+							g.DrawPath( new Pen( Color.White, 3 ), path );
+						}
+						this.DrawSelectFitted( g,
+							"★" + this.n難易度レベル( cardNode, i ),
+							chip.X + 10, chip.Y + 6, 28f, 76, Color.White );
+						chipX += 100;
+					}
+					string path = this.str現在の譜面パス();
+					if( path != null && this.SongLists.IsFavorite( path ) )
+						this.DrawSelectText( g, "★お気に入り",
+							x + w - 190, y + 14, 28f,
+							Color.FromArgb( 230, 160, 0 ), Color.White );
+				}
+				if( center
+					&& cardNode.eノード種別
+						== C曲リストノード.Eノード種別.BOX
+					&& cardNode.list子リスト != null )
+					this.DrawSelectText( g,
+						cardNode.list子リスト.Count + "曲",
+						x + 20, y + h - 58, 32f, Color.Black, Color.White );
+			}
+		}
+		private void DrawDifficultyCards( Graphics g, C曲リストノード node )
+		{
+			this.DrawSelectText( g, "むずかしさをえらぶ", 28, 14, 54f,
+				Color.White, CCabinet.HeaderOutline );
+			this.DrawSelectText( g, CCabinet.DisplayName + " [F9]",
+				930, 26, 32f, Color.White, CCabinet.HeaderOutline );
+			// Song title board above the course cards.
+			var titleRect = new Rectangle( 240, 92, 800, 92 );
+			this.FillSelectBoard( g, titleRect, true );
+			this.DrawSelectFitted( g, node.strタイトル ?? "",
+				titleRect.X + 28, titleRect.Y + 12, 44f,
+				titleRect.Width - 56, Color.Black );
+			if( !string.IsNullOrEmpty( node.strサブタイトル ) )
+				this.DrawSelectFitted( g, node.strサブタイトル,
+					titleRect.X + 28, titleRect.Y + 58, 24f,
+					titleRect.Width - 56, Color.Gray );
+
+			// もどる + 5 courses, horizontal cards.
+			int cardW = 184, cardH = 300, gap = 18;
+			int totalW = cardW * 6 + gap * 5;
+			int startX = ( 1280 - totalW ) / 2;
+			int baseY = 240;
+			for( int i = -1; i < 5; i++ )
+			{
+				bool selected = i == this.n難易度カーソル;
+				bool available = i < 0 || this.b難易度あり( node, i );
+				int x = startX + ( i + 1 ) * ( cardW + gap );
+				int y = baseY - ( selected ? CCabinet.DiffCardPopPx : 0 );
+				var rect = new Rectangle( x, y, cardW, cardH );
+				this.FillSelectBoard( g, rect, selected );
+				Color band = i < 0 ? Color.FromArgb( 120, 120, 120 )
+					: col難易度[ i ];
+				if( !available ) band = Color.FromArgb( 170, 170, 170 );
+				g.FillRectangle( new SolidBrush( band ),
+					x + 6, y + 6, cardW - 12, 54 );
+				string name = i < 0 ? "もどる" : str難易度名[ i ];
+				this.DrawSelectFitted( g, name, x + 12, y + 78,
+					i == 2 ? 34f : 40f, cardW - 24,
+					available ? Color.Black : Color.Gray );
+				if( i >= 0 )
+				{
+					if( available )
+					{
+						int level = this.n難易度レベル( node, i );
+						this.DrawSelectText( g, "★×" + level,
+							x + 28, y + 150, 44f,
+							Color.FromArgb( 230, 160, 0 ), Color.White );
+						string stars = new string( '★',
+							Math.Max( 0, Math.Min( 10, level ) ) );
+						this.DrawSelectFitted( g, stars, x + 12, y + 214,
+							24f, cardW - 24,
+							Color.FromArgb( 230, 160, 0 ) );
+					}
+					else
+					{
+						this.DrawSelectText( g, "なし", x + 52, y + 160,
+							36f, Color.Gray, Color.White );
+					}
+				}
+				if( selected )
+					this.DrawSelectText( g, "▼", x + cardW / 2 - 20,
+						y - 44, 40f, Color.FromArgb( 240, 60, 60 ),
+						Color.White );
+			}
+		}
+		private void FillSelectBoard( Graphics g, Rectangle rect,
+			bool selected )
+		{
+			using( var path = this.SelectRounded( rect, 18 ) )
+			using( var grad = new System.Drawing.Drawing2D.LinearGradientBrush(
+				rect,
+				selected ? CCabinet.SelectBoardSelectedTop
+					: CCabinet.SelectBoardTop,
+				selected ? CCabinet.SelectBoardSelectedBottom
+					: CCabinet.SelectBoardBottom, 90f ) )
+			{
+				g.FillPath( grad, path );
+				if( CCabinet.IsNijiiro )
+				{
+					Color[] stripe =
+					{
+						Color.FromArgb( 255, 80, 80 ),
+						Color.FromArgb( 255, 160, 60 ),
+						Color.FromArgb( 255, 230, 80 ),
+						Color.FromArgb( 120, 220, 120 ),
+						Color.FromArgb( 90, 180, 255 ),
+						Color.FromArgb( 170, 120, 255 )
+					};
+					int sw = rect.Width / stripe.Length;
+					for( int i = 0; i < stripe.Length; i++ )
+						g.FillRectangle( new SolidBrush( stripe[ i ] ),
+							rect.X + i * sw, rect.Y,
+							i == stripe.Length - 1
+								? rect.Width - i * sw : sw, 16 );
+				}
+				g.DrawPath( new Pen( CCabinet.SelectBoardBorder,
+					selected ? 6 : 4 ), path );
+			}
+		}
+		private System.Drawing.Drawing2D.GraphicsPath SelectRounded(
+			Rectangle r, int radius )
+		{
+			var p = new System.Drawing.Drawing2D.GraphicsPath();
+			int d = radius * 2;
+			p.AddArc( r.X, r.Y, d, d, 180, 90 );
+			p.AddArc( r.Right - d, r.Y, d, d, 270, 90 );
+			p.AddArc( r.Right - d, r.Bottom - d, d, d, 0, 90 );
+			p.AddArc( r.X, r.Bottom - d, d, d, 90, 90 );
+			p.CloseFigure();
+			return p;
+		}
+		private void DrawSelectFitted( Graphics g, string text,
+			int x, int y, float size, int maxWidth, Color fore )
+		{
+			if( string.IsNullOrEmpty( text ) ) return;
+			float s = size;
+			while( s > 16f )
+			{
+				using( var f = new Font( FontUtilities.FallbackFontName,
+					s, FontStyle.Bold, GraphicsUnit.Pixel ) )
+					if( g.MeasureString( text, f ).Width <= maxWidth )
+						break;
+				s -= 2f;
+			}
+			using( var f = new Font( FontUtilities.FallbackFontName,
+				s, FontStyle.Bold, GraphicsUnit.Pixel ) )
+			using( var brush = new SolidBrush( fore ) )
+				g.DrawString( text, f, brush, x, y );
+		}
+		private void DrawSelectText( Graphics g, string text,
+			int x, int y, float size, Color fore, Color outline )
+		{
+			using( var f = new Font( FontUtilities.FallbackFontName,
+				size, FontStyle.Bold, GraphicsUnit.Pixel ) )
+			{
+				using( var ob = new SolidBrush( outline ) )
+					for( int dx = -2; dx <= 2; dx += 2 )
+						for( int dy = -2; dy <= 2; dy += 2 )
+							if( dx != 0 || dy != 0 )
+								g.DrawString( text, f, ob, x + dx, y + dy );
+				using( var fb = new SolidBrush( fore ) )
+					g.DrawString( text, f, fb, x, y );
+			}
+		}
+
 		// コンストラクタ
 		public CStage選曲()
 		{
@@ -147,6 +706,9 @@ namespace TJAPlayer3
 			{
                 this.eフェードアウト完了時の戻り値 = E戻り値.継続;
 				this.bBGM再生済み = false;
+				this.b難易度選択中 = false;
+				this.dt選曲タイマー開始 = DateTime.Now;
+				this.str選曲画面キー = null;
 				for( int i = 0; i < 4; i++ )
 					this.ctキー反復用[ i ] = new CCounter( 0, 0, 0, TJAPlayer3.Timer );
 
@@ -209,12 +771,14 @@ namespace TJAPlayer3
                 //this.tx難易度別背景[3] = CDTXMania.tテクスチャの生成( CSkin.Path( @"Graphics\5_background_Master.png" ) );
                 //this.tx難易度別背景[4] = CDTXMania.tテクスチャの生成( CSkin.Path( @"Graphics\5_background_Edit.png" ) );
                 //this.tx下部テキスト = CDTXMania.tテクスチャの生成( CSkin.Path( @"Graphics\5_footer text.png" ) );
-                this.ct背景スクロール用タイマー = new CCounter(0, TJAPlayer3.Tx.SongSelect_Background?.szテクスチャサイズ.Width ?? 1280, 30, TJAPlayer3.Timer);
+                this.ct背景スクロール用タイマー = new CCounter(0, TJAPlayer3.Tx.SongSelect_Background?.szテクスチャサイズ.Width ?? 1280, CCabinet.SelectBackgroundScrollIntervalMs, TJAPlayer3.Timer);
 				base.OnManagedリソースの作成();
 			}
 		}
 		public override void OnManagedリソースの解放()
 		{
+			TJAPlayer3.t安全にDisposeする( ref this.tx選曲画面 );
+			this.str選曲画面キー = null;
 			if( !base.b活性化してない )
 			{
 				//CDTXMania.tテクスチャの解放( ref this.tx背景 );
@@ -243,7 +807,7 @@ namespace TJAPlayer3
 				//---------------------
 				if( base.b初めての進行描画 )
 				{
-					this.ct登場時アニメ用共通 = new CCounter( 0, 100, 3, TJAPlayer3.Timer );
+					this.ct登場時アニメ用共通 = new CCounter( 0, 100, CCabinet.SelectEntryAnimIntervalMs, TJAPlayer3.Timer );
 					if( TJAPlayer3.r直前のステージ == TJAPlayer3.stage結果 )
 					{
 						this.actFIfrom結果画面.tフェードイン開始();
@@ -343,6 +907,8 @@ namespace TJAPlayer3
 
                 //CDTXMania.act文字コンソール.tPrint( 0, 0, C文字コンソール.Eフォント種別.白, this.n現在選択中の曲の難易度.ToString() );
                 TJAPlayer3.Tx.SongSelect_Difficulty?.t2D描画( TJAPlayer3.app.Device, 980, 30, new Rectangle( 0, 70 * this.n現在選択中の曲の難易度, 260, 70 ) );
+                this.t選曲画面表示();
+                this.tDonkatsu表示();
 
 				if( !this.bBGM再生済み && ( base.eフェーズID == CStage.Eフェーズ.共通_通常状態 ) )
 				{
@@ -373,7 +939,7 @@ namespace TJAPlayer3
 					if ( !this.actSortSongs.bIsActivePopupMenu && !this.actQuickConfig.bIsActivePopupMenu /*&&  !this.act難易度選択画面.bIsDifficltSelect */ )
 					{
                         #region [ ESC ]
-                        if (TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.Escape) && (this.act曲リスト.r現在選択中の曲 != null))// && (  ) ) )
+                        if (!this.b難易度選択中 && TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.Escape) && (this.act曲リスト.r現在選択中の曲 != null))// && (  ) ) )
                             if (this.act曲リスト.r現在選択中の曲.r親ノード == null)
                             {   // [ESC]
                                 TJAPlayer3.Skin.sound取消音.t再生する();
@@ -415,14 +981,69 @@ namespace TJAPlayer3
                             C共通.bToggleBoolian( ref TJAPlayer3.ConfigIni.b太鼓パートAutoPlay );
 						}
                         #endregion
-                        #region [ F4 2PオートON/OFF ]
+                        #region [ F9 筐体モード切替 (DonkatsuBeat) ]
+                        if (TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.F9))
+                        {
+                            TJAPlayer3.Skin.sound変更音.t再生する();
+                            CCabinet.Toggle();
+                            this.str選曲画面キー = null;
+                            this.dtカード移動時刻 = DateTime.Now;
+                            // Apply the new background-scroll speed immediately.
+                            int bgPos = this.ct背景スクロール用タイマー != null ? this.ct背景スクロール用タイマー.n現在の値 : 0;
+                            this.ct背景スクロール用タイマー = new CCounter(0, TJAPlayer3.Tx.SongSelect_Background?.szテクスチャサイズ.Width ?? 1280, CCabinet.SelectBackgroundScrollIntervalMs, TJAPlayer3.Timer);
+                            this.ct背景スクロール用タイマー.n現在の値 = bgPos;
+                        }
+                        #endregion
+                        #region [ F4 お気に入り / Shift+F4 2Pオート ]
                         if (TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.F4))
                         {
-                            if (TJAPlayer3.ConfigIni.nPlayerCount > 1)
+                            bool shift = TJAPlayer3.Input管理.Keyboard.bキーが押されている((int)SlimDX.DirectInput.Key.RightShift) || TJAPlayer3.Input管理.Keyboard.bキーが押されている((int)SlimDX.DirectInput.Key.LeftShift);
+                            if (shift)
                             {
-                                TJAPlayer3.Skin.sound変更音.t再生する();
-                                C共通.bToggleBoolian(ref TJAPlayer3.ConfigIni.b太鼓パートAutoPlay2P);
+                                if (TJAPlayer3.ConfigIni.nPlayerCount > 1)
+                                {
+                                    TJAPlayer3.Skin.sound変更音.t再生する();
+                                    C共通.bToggleBoolian(ref TJAPlayer3.ConfigIni.b太鼓パートAutoPlay2P);
+                                }
                             }
+                            else
+                            {
+                                string favPath = this.str現在の譜面パス();
+                                if (favPath != null)
+                                {
+                                    TJAPlayer3.Skin.sound変更音.t再生する();
+                                    this.SongLists.ToggleFavorite(favPath);
+                                }
+                            }
+                        }
+                        #endregion
+                        #region [ F8 曲検索 ]
+                        if (!this.b難易度選択中 && TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.F8))
+                        {
+                            TJAPlayer3.Skin.sound変更音.t再生する();
+                            this.bSearchMode = !this.bSearchMode;
+                            if (!this.bSearchMode) this.t検索ジャンプ();
+                        }
+                        if (this.bSearchMode)
+                        {
+                            if (TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.Backspace) && this.strSearchQuery.Length > 0)
+                                this.strSearchQuery = this.strSearchQuery.Substring(0, this.strSearchQuery.Length - 1);
+                            if (TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.Return))
+                            {
+                                this.bSearchMode = false;
+                                this.t検索ジャンプ();
+                            }
+                            for (char c = 'A'; c <= 'Z'; c++)
+                            {
+                                var key = (SlimDX.DirectInput.Key)Enum.Parse(typeof(SlimDX.DirectInput.Key), c.ToString());
+                                if (TJAPlayer3.Input管理.Keyboard.bキーが押された((int)key)) this.strSearchQuery += c;
+                            }
+                            for (int d = 0; d <= 9; d++)
+                            {
+                                var key = (SlimDX.DirectInput.Key)Enum.Parse(typeof(SlimDX.DirectInput.Key), "D" + d);
+                                if (TJAPlayer3.Input管理.Keyboard.bキーが押された((int)key)) this.strSearchQuery += d.ToString();
+                            }
+                            if (TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.Space)) this.strSearchQuery += " ";
                         }
                         #endregion
                         #region [ F5 スーパーハード ]
@@ -476,7 +1097,32 @@ namespace TJAPlayer3
                         }
                         #endregion
 
-                        if ( this.act曲リスト.r現在選択中の曲 != null )
+                        if ( this.b難易度選択中 )
+                        {
+                            // DonkatsuBeat: difficulty cards.
+                            // Ka left/right (or arrows) move, don /
+                            // Enter decides, Esc goes back to songs.
+                            if (TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.Escape))
+                            {
+                                this.t難易度選択取消();
+                            }
+                            else
+                            {
+                                if (TJAPlayer3.Pad.b押された(E楽器パート.DRUMS, Eパッド.LBlue)
+                                    || TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.LeftArrow))
+                                    this.t難易度カーソル移動(-1);
+                                if (TJAPlayer3.Pad.b押された(E楽器パート.DRUMS, Eパッド.RBlue)
+                                    || TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.RightArrow))
+                                    this.t難易度カーソル移動(+1);
+                                if (TJAPlayer3.Pad.b押されたDGB(Eパッド.Decide)
+                                    || TJAPlayer3.Pad.b押されたDGB(Eパッド.LRed)
+                                    || TJAPlayer3.Pad.b押されたDGB(Eパッド.RRed)
+                                    || (TJAPlayer3.ConfigIni.bEnterがキー割り当てのどこにも使用されていない
+                                        && TJAPlayer3.Input管理.Keyboard.bキーが押された((int)SlimDX.DirectInput.Key.Return)))
+                                    this.t難易度決定();
+                            }
+                        }
+                        else if ( this.act曲リスト.r現在選択中の曲 != null )
 						{
                             #region [ Decide ]
                             if ((TJAPlayer3.Pad.b押されたDGB(Eパッド.Decide) || (TJAPlayer3.Pad.b押されたDGB(Eパッド.LRed) || TJAPlayer3.Pad.b押されたDGB(Eパッド.RRed)) ||
@@ -492,7 +1138,7 @@ namespace TJAPlayer3
                                             else
                                                 TJAPlayer3.Skin.sound決定音.t再生する();
 
-                                            this.t曲を選択する();
+                                            this.t難易度選択開始();
                                             break;
                                         case C曲リストノード.Eノード種別.BOX:
                                             {
@@ -854,11 +1500,17 @@ namespace TJAPlayer3
 		{
 			TJAPlayer3.Skin.soundカーソル移動音.t再生する();
 			this.act曲リスト.t次に移動();
+			this.dt選曲タイマー開始 = DateTime.Now;
+			this.dtカード移動時刻 = DateTime.Now;
+			this.nカード移動方向 = +1;
 		}
 		private void tカーソルを上へ移動する()
 		{
 			TJAPlayer3.Skin.soundカーソル移動音.t再生する();
 			this.act曲リスト.t前に移動();
+			this.dt選曲タイマー開始 = DateTime.Now;
+			this.dtカード移動時刻 = DateTime.Now;
+			this.nカード移動方向 = -1;
 		}
 		private void t曲をランダム選択する()
 		{

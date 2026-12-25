@@ -1,0 +1,183 @@
+# DonkatsuBeat feature plan
+
+Reference: TaikoOne (read-only reference; no code or assets copied).
+
+## TaikoOne features missing in TJAP3
+- Dan-i dojo (3-song exam, per-goal gauges, title records)
+- Entry / card system, coin / free-play
+- Song select: time limit, random pick, difficulty pick, song search
+- Favorites and recently played lists
+- Drag-and-drop chart import (.tja/.osu/.osz/zip/folder)
+- osu!taiko chart support
+- Training mode (pause, seek by measure, speed change, jump points)
+- Play skip, per-song offset adjustment
+- AI battle, online battle (up to 4 players, rotation mode)
+- 3D Don-chan customization, name plates
+
+## Implemented
+- Favorites / recent-played foundation (`CSongLists`, text storage, max 10 recent).
+  UI wiring in song select is the next step.
+
+## Next priorities
+1. Song-select UI for favorites/recent + F4 toggle
+2. Song search
+3. Dan-i dojo (dan.json reader)
+4. Training mode
+5. Drag-and-drop import
+
+## Implemented (2026-12-25 night)
+- Dan-i dojo foundation (`Common/CDan.cs`): dan.json reader matching the
+  creative dan set format (title/danIndex/danSongs/conditionGauge/conditions),
+  song path resolution, red/gold condition judge (Miss/Bad lower-is-better).
+- Song search foundation (`Common/CSongSearch.cs`): title substring filter.
+- Build: Release/x86 success.
+
+## Still pending
+- Song-select UI wiring: favorites/recent display, F4 toggle, search input,
+  record-played on result. (Foundation classes ready; UI stage untouched yet
+  to avoid breaking the legacy select screen blind.)
+- Dan-i play flow: 3-song continuous play + result judgement screen.
+
+## Implemented (2026-12-25 night, part 2)
+- Update check disabled: Program.cs no longer calls UpdateChecker
+  (no more "TJAPlayer3 v5.2.10 available" dialog on startup).
+- Song-select wiring: F4 toggles favorite for the selected chart
+  (Shift+F4 keeps the old 2P auto toggle). Overlay at top-left shows
+  FAV:ON/OFF, RECENT count, FAVS count (ASCII console font).
+  Lists stored under <exe dir>\DonkatsuBeat\Favorites.txt / Recent.txt.
+- Recently played recorded on result screen activation.
+- Song search UI: F8 toggles search mode, type A-Z/0-9/space,
+  Backspace deletes, Enter (or F8 again) jumps to first title match
+  (recursive over BOX children, via CSongSearch + t曲へジャンプ).
+- Build: Release/x86 success (BUILD_EXIT=0), exe updated 21:38 JST.
+- Screen check pending user (SSH has no display): overlay position,
+  F4/F8 behavior, search jump across BOXes, recent recording.
+
+## Implemented (2026-12-25 night, part 3)
+- Sound fix: Test\Config.ini SoundDeviceType 2 (WASAPI, failed with
+  BASS_ERROR_FORMAT then fell back to silent Realtek ASIO) -> 0 (ACM/DirectSound).
+  Audible check pending user.
+- Player-entry screen replaces title menu visuals (drawn in code, no assets):
+  wooden plaques (演奏ゲーム/AIバトル演奏/オンラインバトル/演奏バトル/特訓モード/ゲーム設定),
+  selected plaque yellow + larger with vertical description, rim/arrow move,
+  face/Enter decide, 60s timer circle, 1P plate (七段 Alis-Torld), free-play.
+  演奏ゲーム -> song select, ゲーム設定 -> config, others show まだ実装してないよ.
+- Dan session foundation: CDanSession (Start/RecordResult/FinalJudge,
+  NextSongPath) + result-stage hook recording Great/Good/Miss/Roll/Score/gauge.
+  Auto-advance to next dan song and dan select UI still pending.
+  Judgement mapping (Great=Perfect count etc.) unverified on screen.
+- Build: once at the end (user asked not to build every time).
+
+## Implemented (2026-12-25 night, part 4: cabinet mode)
+- Reference: YataiDON switches cabinets at the skin-package level
+  (separate Nijiiro skin defines entry / song-select / game / result
+  presentation, engine unchanged). DonkatsuBeat mirrors that split with
+  one preset switch; all visuals drawn in code, no assets copied.
+- `CabinetMode` in Config.ini (0 = Color, 1 = Nijiiro; also accepts
+  Color/Nijiiro strings). F9 toggles live on entry and song select;
+  persisted on exit via the normal Config.ini write.
+- New `Common/CCabinet.cs`: mode state + palette + motion parameters.
+- Entry differences: Color = sunset festival, wooden plaques, menu
+  stops at both ends. Nijiiro = bright sky + rainbow arc, white boards
+  with rainbow stripe, selected board pops bigger, menu wraps around.
+  Mode label shown top-right (色筐体/ニジイロ [F9]).
+- Song-select differences: overlay shows CABINET:COLOR/NIJIIRO [F9];
+  Nijiiro scrolls genre background faster (16ms vs 30ms) and plays
+  entry animation quicker (2ms vs 3ms). F9 applies scroll speed at once.
+- Not built here (user builds with F5 in VS). Screen check pending user.
+- Still pending: config-screen item for CabinetMode, game/result
+  presentation differences, dan play flow.
+
+## Implemented (2026-12-25 night, part 5: demo + entry don/ka)
+- Startup flow: startup -> attract demo -> player entry -> song select.
+  Demo lives inside the title stage (no new stage) so the background
+  song-enumeration trigger (title right after startup) stays intact.
+- Demo: shuffled song cards (genre + title, 5 per page, 6s per page,
+  loops), blinking "ドン！とたたいてスタート", cabinet palette / F9
+  toggle works on demo too. Don / ka / Enter -> entry. Esc exits.
+  Returning from config / song select goes straight to entry (no demo).
+- Entry don/ka fixed: previously only legacy drum pads (SD/LT/RD/LC/CY)
+  were checked, which are not the user's Config keys. Now ka left/right
+  = LeftBlue/RightBlue (R/E, I/O) moves, don = LeftRed/RightRed (F/D,
+  J/K) decides, same pads as song select; arrows/Enter and legacy pads
+  kept as fallback.
+- Entry idle 60s (timer circle) returns to the demo; moving or deciding
+  resets the timer.
+- Edited files written back with CRLF line endings.
+- Not built here (user builds with F5 in VS). Screen check pending user:
+  demo layout, don/ka on entry, idle return to demo.
+
+## Implemented (2026-12-25 night, part 6: hide chip debug overlay)
+- Cause: nearest-chip search in CStage演奏画面共通.cs printed
+  past/future/nearest CChip.ToString() at (0,0)/(0,20)/(0,40) under
+  #if DEBUG only, so it showed in VS F5 (Debug) builds regardless of
+  ShowDebugStatus=0.
+- Fix: both sites now also require
+  TJAPlayer3.ConfigIni.b演奏情報を表示する (ShowDebugStatus, default 0).
+  Set ShowDebugStatus=1 in Config.ini (or Debug Info in config) to
+  bring it back. No build here (user F5); screen check pending user.
+
+## Implemented (2026-12-25 night, part 7: JSON demo songs)
+- Reference: TaikoOne demo music-intro plays shuffled known songs from
+  DEMOSTART (3 songs, 5s each, main card + 4 "others"), read-only
+  reference, no code/assets copied. DonkatsuBeat implements its own
+  version driven by an explicit JSON list instead of the whole library.
+- Demo songs come only from <exe dir>\DonkatsuBeat\demo-songs.json
+  (new Common/CDemoSongs.cs). Format: {"secondsPerSong":12,"songs":[...]}
+  or a bare array; entries are .tja paths (absolute, relative to the
+  JSON folder, or a folder containing a .tja), objects with
+  path/title/genre/audio/demoStart overrides, or title-only entries
+  matched against the enumerated song list. Title/genre/WAVE/DEMOSTART
+  are read from the .tja header.
+- No JSON / empty / disabled / broken JSON -> demo shows no song cards
+  and plays no preview (background + start prompt only). Deleting the
+  JSON silences the demo. This is by user request.
+- With songs: shuffled order, main card + up to 4 next-song cards,
+  preview plays from DEMOSTART (SongPreview group, loop) and advances
+  every secondsPerSong (default 12, clamped 3-60); reshuffles on wrap
+  without repeating the last song first. Preview stops on entry,
+  stage deactivation, and resource release.
+- Sample demo-songs.json placed in Test\DonkatsuBeat\ with 8 creative
+  charts (Habit, アンダーワールドウタウタイ, 夜に駆ける, 転生林檎,
+  DESTRUCTION 3,2,1, Glitch 0x2972, ういびーむ, vs.VIGVANGS), all with
+  audio + DEMOSTART verified present on disk.
+- Not built here (user builds with F5 in VS). Screen/audio check
+  pending user: card layout, preview audibility and DEMOSTART seek,
+  song advance timing, silent demo after deleting the JSON.
+
+## Implemented (2026-12-25 night, part 8: song/difficulty select + demo folders)
+- Reference: YataiDON song select flow (genre boards, horizontal song
+  boards with the centre board open, difficulty cards with course
+  names, back/modifier cursor positions, song counter, remaining
+  time, control guide) - layout/flow only, no code or assets copied;
+  all visuals drawn in code.
+- Song select is now: genre board (top) -> horizontal song cards
+  (centre card open with genre, title, subtitle, course chips with
+  star levels, favourite mark; neighbours wrap around) -> don opens
+  difficulty cards (もどる / かんたん / ふつう / むずかしい / おに /
+  裏おに, star level per course, missing courses greyed and skipped)
+  -> don starts through the legacy start path. Ka left/right moves,
+  Esc returns from difficulty to songs. BOX/BACKBOX/RANDOM nodes keep
+  their legacy decide behaviour (random starts immediately).
+- Remaining time (90s, resets on move/decide) and song counter are
+  shown; the timer is display-only (free play, no forced exit).
+- Cabinet differences: Color = wooden boards, slower swing slide-in,
+  difficulty cursor stops at both ends. Nijiiro = white boards with
+  rainbow stripe + rainbow arc, bigger centre card, faster snap
+  slide-in, difficulty cursor wraps, selected card pops higher.
+  F9 toggles live as before; F4 favourite / F8 search unchanged
+  (F8 disabled while difficulty cards are open).
+- The legacy list remains underneath as the selection engine
+  (BOX entry, presound preview, sorting); if overlay drawing fails
+  it logs and the legacy screen stays usable.
+- Demo songs: folder specification is now the main form.
+  "folders": [...] (or a single "folder": "...", or a folder path /
+  {"folder": ...} inside "songs") expands every .tja under the
+  folder recursively; the demo plays them shuffled. Per-song entries
+  still work and are de-duplicated against folder expansion.
+  No JSON / no folders or songs / empty folder = silent demo, as
+  before. Sample demo-songs.json now points at the creative-charts
+  folder (創作譜面（ワイ）) instead of listing 8 songs.
+- Not built here (user builds with F5 in VS). Screen check pending
+  user: card layout, difficulty flow, cabinet differences, demo
+  folder scan time and random playback.

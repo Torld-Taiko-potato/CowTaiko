@@ -166,6 +166,9 @@ namespace TJAPlayer3
 
             public void t読み込み()
             {
+                // DonkatsuBeat: skin is created before the sound manager;
+                // defer loading until first play instead of NullReferenceException.
+                if (TJAPlayer3.Sound管理 == null) { this.b読み込み未試行 = true; return; }
                 this.b読み込み未試行 = false;
                 this.b読み込み成功 = false;
                 if (string.IsNullOrEmpty(this.strファイル名))
@@ -569,7 +572,7 @@ namespace TJAPlayer3
             {
                 var cシステムサウンド = this[i];
 
-                if (cシステムサウンド.b排他)
+                if (cシステムサウンド == null || cシステムサウンド.b排他)
                 {
                     continue;
                 }

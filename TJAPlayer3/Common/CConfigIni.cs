@@ -851,6 +851,7 @@ namespace TJAPlayer3
 		public int nRisky;						// #23559 2011.6.20 yyagi Riskyでの残ミス数。0で閉店
 		public bool bIsAllowedDoubleClickFullscreen;	// #26752 2011.11.27 yyagi ダブルクリックしてもフルスクリーンに移行しない
 		public STAUTOPLAY bAutoPlay;
+		public int nCabinetMode = 0;				// DonkatsuBeat: cabinet presentation (0=Color, 1=Nijiiro)
 		public int nSoundDeviceType;				// #24820 2012.12.23 yyagi 出力サウンドデバイス(0=ACM(にしたいが設計がきつそうならDirectShow), 1=ASIO, 2=WASAPI)
 		public int nWASAPIBufferSizeMs;				// #24820 2013.1.15 yyagi WASAPIのバッファサイズ
 //		public int nASIOBufferSizeMs;				// #24820 2012.12.28 yyagi ASIOのバッファサイズ
@@ -1497,6 +1498,9 @@ namespace TJAPlayer3
 			sw.WriteLine( "; e.g. System\\Default\\Graphics\\... -> Set SkinPath=.\\Default\\" );
 			sw.WriteLine( "SkinPath={0}", relPath );
 			sw.WriteLine();
+            sw.WriteLine( "; DonkatsuBeat cabinet mode (0: Color, 1: Nijiiro). F9 toggles in entry / song select." );
+            sw.WriteLine( "CabinetMode={0}", this.nCabinetMode );
+            sw.WriteLine();
             sw.WriteLine("; 事前画像描画機能を使うかどうか。(0: OFF, 1: ON)");
             sw.WriteLine("; Use pre-textures render.");
             sw.WriteLine("{0}={1}", nameof(FastRender), FastRender ? 1 : 0);
@@ -2195,7 +2199,16 @@ namespace TJAPlayer3
                                             #endregion
 
                                             #region [ WASAPI/ASIO関係 ]
-                                            else if ( str3.Equals( "SoundDeviceType" ) )
+                                            else if ( str3.Equals( "CabinetMode" ) )
+										{
+											if ( str4 != null && str4.Trim().Equals( "Nijiiro", StringComparison.OrdinalIgnoreCase ) )
+												this.nCabinetMode = 1;
+											else if ( str4 != null && str4.Trim().Equals( "Color", StringComparison.OrdinalIgnoreCase ) )
+												this.nCabinetMode = 0;
+											else
+												this.nCabinetMode = C変換.n値を文字列から取得して範囲内に丸めて返す( str4, 0, 1, this.nCabinetMode );
+										}
+										else if ( str3.Equals( "SoundDeviceType" ) )
 											{
 												this.nSoundDeviceType = C変換.n値を文字列から取得して範囲内に丸めて返す( str4, 0, 2, this.nSoundDeviceType );
 											}
