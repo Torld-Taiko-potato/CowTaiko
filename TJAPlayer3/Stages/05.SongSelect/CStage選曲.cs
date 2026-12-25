@@ -161,7 +161,7 @@ namespace TJAPlayer3
 				{
 					if( n.eノード種別 == C曲リストノード.Eノード種別.SCORE && n.arスコア != null )
 						foreach( var sc in n.arスコア )
-							if( sc != null && sc.ファイル情報 != null
+							if( sc != null && sc.ファイル情報.ファイルの絶対パス != null
 								&& string.Equals( System.IO.Path.GetFileName( sc.ファイル情報.ファイルの絶対パス ), file, StringComparison.OrdinalIgnoreCase ) )
 							{ found = n; return; }
 					if( n.list子リスト != null ) walk( n.list子リスト );
@@ -553,10 +553,10 @@ namespace TJAPlayer3
 					{
 						if( !this.b難易度あり( cardNode, i ) ) continue;
 						var chip = new Rectangle( chipX, y + h - 64, 92, 44 );
-						using( var path = this.SelectRounded( chip, 10 ) )
+						using( var chipPath = this.SelectRounded( chip, 10 ) )
 						{
-							g.FillPath( new SolidBrush( col難易度[ i ] ), path );
-							g.DrawPath( new Pen( Color.White, 3 ), path );
+							g.FillPath( new SolidBrush( col難易度[ i ] ), chipPath );
+							g.DrawPath( new Pen( Color.White, 3 ), chipPath );
 						}
 						this.DrawSelectFitted( g,
 							"★" + this.n難易度レベル( cardNode, i ),
