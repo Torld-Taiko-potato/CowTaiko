@@ -73,3 +73,4 @@ YataiDONに既にあるものは、設定・スキンでCowTaiko寄りにする:
 - このPCでは PyTaikoGreen 導入済みに加え、既存の `F:\Yataidon\Skins\YataiDONNijiiro`
   をローカルコピーして両方入れた状態にした（ダウンロードなし）。
   有効スキンは PyTaikoGreen、ニジイロは設定から切り替え可能。
+- Skin auto-update is disabled by default (`skin_updater = false`): no startup/title check and no 'Updating skin' overlay. Set `skin_updater = true` in config.toml to opt in manually.

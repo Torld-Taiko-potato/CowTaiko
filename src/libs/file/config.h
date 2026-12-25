@@ -32,7 +32,7 @@ struct GeneralConfig {
     int webcam_number = -1;
     bool touch_input = false;
     float touch_drum_size = 1.0f;
-    bool skin_updater = true;
+    bool skin_updater = false; // CowTaiko: no automatic skin updates at startup
     bool auto_update = true;
     bool fast_transitions = false;
     bool ignore_account_appearance = true;
