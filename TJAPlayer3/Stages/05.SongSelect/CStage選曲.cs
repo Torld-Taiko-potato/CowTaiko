@@ -222,7 +222,9 @@ namespace TJAPlayer3
 		}
 
 
-		// DonkatsuBeat: YataiDON-style song select -> difficulty select.
+		// DonkatsuBeat: song select -> difficulty select. Color
+		// cabinet: horizontal song cards. Nijiiro cabinet:
+		// vertical scrolling song list.
 		// Reference (layout/flow only, no code or assets copied): genre
 		// board on top, song boards in a horizontal row (centre board
 		// open), don decides a song and opens the difficulty cards
@@ -364,7 +366,7 @@ namespace TJAPlayer3
 				sb.Append( '|' ).Append( this.b難易度あり( node, i )
 					? this.n難易度レベル( node, i ).ToString() : "-" );
 			if( siblings != null && index >= 0 )
-				for( int o = -2; o <= 2; o++ )
+				for( int o = -4; o <= 4; o++ )
 				{
 					int j = ( index + o ) % siblings.Count;
 					if( j < 0 ) j += siblings.Count;
@@ -401,7 +403,12 @@ namespace TJAPlayer3
 					offset = (int)( this.nカード移動方向
 						* CCabinet.SelectCardAnimPx * t * t );
 				}
-				this.tx選曲画面.t2D描画( TJAPlayer3.app.Device, offset, 0 );
+				// Nijiiro song list scrolls vertically, so its
+				// slide-in is vertical; Color cards slide sideways.
+				if( CCabinet.IsNijiiro && !this.b難易度選択中 )
+					this.tx選曲画面.t2D描画( TJAPlayer3.app.Device, 0, offset );
+				else
+					this.tx選曲画面.t2D描画( TJAPlayer3.app.Device, offset, 0 );
 				// Remaining time (display only; free play).
 				int remain = 90 - (int)( DateTime.Now
 					- this.dt選曲タイマー開始 ).TotalSeconds;
@@ -456,6 +463,8 @@ namespace TJAPlayer3
 				var node = this.r現在選択中の曲;
 				if( this.b難易度選択中 && node != null )
 					this.DrawDifficultyCards( g, node );
+				else if( CCabinet.IsNijiiro )
+					this.DrawSongListVertical( g, node );
 				else
 					this.DrawSongCards( g, node );
 
@@ -578,6 +587,136 @@ namespace TJAPlayer3
 						x + 20, y + h - 58, 32f, Color.Black, Color.White );
 			}
 		}
+		// Nijiiro cabinet: vertical scrolling song list (centre row
+		// is the selected song, neighbours above/below). Row bars
+		// are genre-coloured and the selected row is yellow, with
+		// proportions scaled from measured skin bars (934x133 and
+		// the selected panel at 1920x1080). Layout/colour only;
+		// no image files copied. Color cabinet keeps the
+		// horizontal cards (DrawSongCards).
+		private void DrawSongListVertical( Graphics g, C曲リストノード node )
+		{
+			this.DrawSelectText( g, "曲をえらぶ", 28, 14, 54f,
+				Color.White, CCabinet.HeaderOutline );
+			this.DrawSelectText( g, CCabinet.DisplayName + " [F9]",
+				930, 26, 32f, Color.White, CCabinet.HeaderOutline );
+			if( node == null )
+			{
+				this.DrawSelectText( g, "曲が見つかりません",
+					440, 300, 44f, Color.White, Color.Black );
+				return;
+			}
+			var siblings = this.list兄弟ノード( node );
+			int index = siblings != null ? siblings.IndexOf( node ) : -1;
+			string genre = !string.IsNullOrEmpty( node.strジャンル )
+				? node.strジャンル
+				: ( node.r親ノード != null
+					? node.r親ノード.strタイトル : "" );
+			var genreRect = new Rectangle( 340, 84, 600, 64 );
+			this.FillSelectBoard( g, genreRect, true );
+			this.DrawSelectFitted( g,
+				string.IsNullOrEmpty( genre ) ? "ジャンル" : genre,
+				genreRect.X + 24, genreRect.Y + 10, 38f,
+				genreRect.Width - 48, Color.Black );
+			if( siblings != null && index >= 0 )
+				this.DrawSelectText( g,
+					( index + 1 ) + " / " + siblings.Count,
+					1080, 96, 34f, Color.White, Color.Black );
+
+			int centerH = CCabinet.SelectListCenterRowHeight;
+			int rowH = CCabinet.SelectListRowHeight;
+			int gap = CCabinet.SelectListRowGap;
+			int centerW = CCabinet.SelectListCenterRowWidth;
+			int rowW = CCabinet.SelectListRowWidth;
+			int totalH = centerH + ( rowH + gap ) * 4;
+			int y = 164 + ( 444 - totalH ) / 2;
+			for( int o = -2; o <= 2; o++ )
+			{
+				C曲リストノード rowNode = node;
+				if( siblings != null && siblings.Count > 0 && index >= 0 )
+				{
+					int j = ( index + o ) % siblings.Count;
+					if( j < 0 ) j += siblings.Count;
+					rowNode = siblings[ j ];
+				}
+				else if( o != 0 )
+				{
+					y += rowH + gap;
+					continue;
+				}
+				bool center = o == 0;
+				int w = center ? centerW : rowW;
+				int h = center ? centerH : rowH;
+				int x = ( 1280 - w ) / 2;
+				var rect = new Rectangle( x, y, w, h );
+				string kind = rowNode.eノード種別
+						== C曲リストノード.Eノード種別.BOX ? "フォルダ"
+					: rowNode.eノード種別
+						== C曲リストノード.Eノード種別.BACKBOX ? "もどる"
+					: rowNode.eノード種別
+						== C曲リストノード.Eノード種別.RANDOM ? "ランダム"
+					: rowNode.strジャンル;
+				// Genre-coloured bar; selected row is yellow.
+				Color barColor = center ? CCabinet.NijiiroSelected
+					: CCabinet.GenreColor( rowNode.strジャンル );
+				using( var barPath = this.SelectRounded( rect, 18 ) )
+				{
+					g.FillPath( new SolidBrush( barColor ), barPath );
+					g.DrawPath( new Pen( Color.Black, center ? 6 : 4 ), barPath );
+				}
+				if( center )
+				{
+					if( !string.IsNullOrEmpty( kind ) )
+						this.DrawSelectFitted( g, kind, x + 24, y + 8,
+							24f, w - 48, Color.Gray );
+					this.DrawSelectFitted( g, rowNode.strタイトル ?? "",
+						x + 24, y + 34, 44f, w - 48, Color.Black );
+					if( !string.IsNullOrEmpty( rowNode.strサブタイトル ) )
+						this.DrawSelectFitted( g, rowNode.strサブタイトル,
+							x + 24, y + h - 30, 22f, w - 360, Color.Gray );
+					if( rowNode.eノード種別
+						== C曲リストノード.Eノード種別.SCORE )
+					{
+						int chipX = x + w - 24;
+						for( int i = 4; i >= 0; i-- )
+						{
+							if( !this.b難易度あり( rowNode, i ) ) continue;
+							chipX -= 84;
+							var chip = new Rectangle( chipX, y + h - 52, 76, 40 );
+							using( var chipPath = this.SelectRounded( chip, 10 ) )
+							{
+								g.FillPath( new SolidBrush( CCabinet.DiffColor( i ) ), chipPath );
+								g.DrawPath( new Pen( Color.White, 3 ), chipPath );
+							}
+							this.DrawSelectFitted( g,
+								"★" + this.n難易度レベル( rowNode, i ),
+								chip.X + 8, chip.Y + 5, 26f, 62, Color.White );
+						}
+						string path = this.str現在の譜面パス();
+						if( path != null && this.SongLists.IsFavorite( path ) )
+							this.DrawSelectText( g, "★お気に入り",
+								x + w - 190, y + 8, 26f,
+								Color.FromArgb( 230, 160, 0 ), Color.White );
+					}
+					if( rowNode.eノード種別
+						== C曲リストノード.Eノード種別.BOX
+						&& rowNode.list子リスト != null )
+						this.DrawSelectText( g,
+							rowNode.list子リスト.Count + "曲",
+							x + w - 130, y + h - 48, 30f,
+							Color.Black, Color.White );
+				}
+				else
+				{
+					this.DrawSelectFitted( g, rowNode.strタイトル ?? "",
+						x + 24, y + 16, 34f, w - 260, Color.White );
+					if( !string.IsNullOrEmpty( kind ) )
+						this.DrawSelectFitted( g, kind,
+							x + w - 220, y + 20, 24f, 196, Color.White );
+				}
+				y += h + gap;
+			}
+		}
 		private void DrawDifficultyCards( Graphics g, C曲リストノード node )
 		{
 			this.DrawSelectText( g, "むずかしさをえらぶ", 28, 14, 54f,
@@ -596,7 +735,11 @@ namespace TJAPlayer3
 					titleRect.Width - 56, Color.Gray );
 
 			// もどる + 5 courses, horizontal cards.
-			int cardW = 184, cardH = 300, gap = 18;
+			// Nijiiro cards are taller/narrower (measured
+			// 200x360 at 1920x1080, scaled to 1280x720).
+			int cardW = CCabinet.IsNijiiro ? 150 : 184;
+			int cardH = CCabinet.IsNijiiro ? 320 : 300;
+			int gap = CCabinet.IsNijiiro ? 14 : 18;
 			int totalW = cardW * 6 + gap * 5;
 			int startX = ( 1280 - totalW ) / 2;
 			int baseY = 240;
@@ -609,6 +752,7 @@ namespace TJAPlayer3
 				var rect = new Rectangle( x, y, cardW, cardH );
 				this.FillSelectBoard( g, rect, selected );
 				Color band = i < 0 ? Color.FromArgb( 120, 120, 120 )
+					: CCabinet.IsNijiiro ? CCabinet.DiffColor( i )
 					: col難易度[ i ];
 				if( !available ) band = Color.FromArgb( 170, 170, 170 );
 				g.FillRectangle( new SolidBrush( band ),
@@ -1362,9 +1506,12 @@ namespace TJAPlayer3
 							#region [ 上: 難易度変更(上) ]
 							if( TJAPlayer3.Input管理.Keyboard.bキーが押された( (int) SlimDX.DirectInput.Key.UpArrow ) )
 							{
-								//CommandHistory.Add( E楽器パート.DRUMS, EパッドFlag.HH );
-								//EパッドFlag[] comChangeDifficulty = new EパッドFlag[] { EパッドFlag.HH, EパッドFlag.HH };
-								//if ( CommandHistory.CheckCommand( comChangeDifficulty, E楽器パート.DRUMS ) )
+								if( CCabinet.IsNijiiro )
+								{
+									// Nijiiro list is vertical: arrow moves.
+									this.tカーソルを上へ移動する();
+								}
+								else
 								{
 									Debug.WriteLine( "ドラムス難易度変更" );
                                     this.act曲リスト.t難易度レベルをひとつ進める();
@@ -1375,9 +1522,12 @@ namespace TJAPlayer3
 							#region [ 下: 難易度変更(下) ]
 							if( TJAPlayer3.Input管理.Keyboard.bキーが押された( (int) SlimDX.DirectInput.Key.DownArrow ) )
 							{
-								//CommandHistory.Add( E楽器パート.DRUMS, EパッドFlag.HH );
-								//EパッドFlag[] comChangeDifficulty = new EパッドFlag[] { EパッドFlag.HH, EパッドFlag.HH };
-								//if ( CommandHistory.CheckCommand( comChangeDifficulty, E楽器パート.DRUMS ) )
+								if( CCabinet.IsNijiiro )
+								{
+									// Nijiiro list is vertical: arrow moves.
+									this.tカーソルを下へ移動する();
+								}
+								else
 								{
 									Debug.WriteLine( "ドラムス難易度変更" );
                                     this.act曲リスト.t難易度レベルをひとつ戻す();

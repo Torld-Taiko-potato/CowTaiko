@@ -775,7 +775,56 @@ namespace TJAPlayer3
                 DrawOutlined(g, CCabinet.DisplayName + " [F9]", 930, 26, 34f,
                     Color.White, CCabinet.HeaderOutline);
 
-                // Plaques
+                if (nijiiro)
+                {
+                    // Nijiiro entry: horizontal mode bars stacked
+                    // vertically (proportions/colours scaled from
+                    // measured skin bars: mode bar 1000x180 red,
+                    // start bar 1168x208 yellow at 1920x1080).
+                    // Layout/colour only; no image files copied.
+                    int barW = 760, barH = 62, barGap = 10;
+                    int barX = (1280 - barW) / 2;
+                    int barY = 104;
+                    for (int i = 0; i < Items.Length; i++)
+                    {
+                        bool sel = i == selected;
+                        int bw = sel ? barW + 60 : barW;
+                        int bx = (1280 - bw) / 2;
+                        int by = barY + i * (barH + barGap);
+                        var rect = new Rectangle(bx, by, bw, barH);
+                        using (var path = Rounded(rect, 18))
+                        {
+                            g.FillPath(new SolidBrush(sel
+                                ? CCabinet.NijiiroStartBar
+                                : CCabinet.NijiiroModeBar), path);
+                            g.DrawPath(new Pen(Color.Black, sel ? 6 : 4), path);
+                        }
+                        DrawOutlined(g, Items[i], bx + 36, by + 8, 40f,
+                            sel ? Color.Black : Color.White, Color.Black);
+                        if (sel)
+                            DrawFitted(g, Descriptions[i], bx + 380, by + 18,
+                                26f, bw - 410, Color.Black);
+                        if (IsNew[i])
+                        {
+                            g.FillEllipse(new SolidBrush(Color.FromArgb(40, 200, 60)),
+                                bx + bw - 84, by - 14, 68, 52);
+                            g.DrawEllipse(new Pen(Color.Black, 3),
+                                bx + bw - 84, by - 14, 68, 52);
+                            DrawOutlined(g, "新", bx + bw - 67, by - 8, 34f,
+                                Color.White, Color.Black);
+                        }
+                        if (OnePlayer[i])
+                        {
+                            g.FillRectangle(new SolidBrush(Color.FromArgb(220, 40, 40)),
+                                bx + 36, by + barH - 30, 76, 28);
+                            DrawOutlined(g, "1人用", bx + 44, by + barH - 30, 22f,
+                                Color.White, Color.Black);
+                        }
+                    }
+                }
+                else
+                {
+                // Plaques (Color cabinet)
                 int selW = CCabinet.SelectedPlaqueWidth, w = 128, gap = CCabinet.PlaqueGap;
                 int total = selW + w * (Items.Length - 1) + gap * (Items.Length - 1);
                 int x0 = (1280 - total) / 2;
@@ -798,6 +847,7 @@ namespace TJAPlayer3
                         });
                     }
                     cx += pw + gap;
+                }
                 }
 
                 // Bottom guide bar

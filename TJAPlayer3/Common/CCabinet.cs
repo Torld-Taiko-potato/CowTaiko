@@ -46,9 +46,9 @@ namespace TJAPlayer3
 
         // ---- Entry screen palette ----
         public static Color EntryBgTop => IsNijiiro
-            ? Color.FromArgb(70, 170, 255) : Color.FromArgb(90, 20, 120);
+            ? Color.FromArgb(96, 192, 224) : Color.FromArgb(90, 20, 120);
         public static Color EntryBgBottom => IsNijiiro
-            ? Color.FromArgb(255, 240, 200) : Color.FromArgb(255, 140, 40);
+            ? Color.FromArgb(255, 248, 220) : Color.FromArgb(255, 140, 40);
         public static Color EntryGround => IsNijiiro
             ? Color.FromArgb(90, 160, 90) : Color.FromArgb(70, 30, 20);
         public static Color HeaderOutline => IsNijiiro
@@ -83,7 +83,9 @@ namespace TJAPlayer3
         // Color: wooden song boards on a sunset festival backdrop,
         // difficulty cards stop at both ends. Nijiiro: white boards
         // with a rainbow stripe on a bright sky, bigger centre card,
-        // difficulty cursor wraps around.
+        // difficulty cursor wraps around. Song select itself
+        // differs: Color = horizontal cards, Nijiiro =
+        // vertical scrolling list.
         public static Color SelectBgTop => EntryBgTop;
         public static Color SelectBgBottom => EntryBgBottom;
         public static Color SelectBoardTop => PlaqueTop;
@@ -100,6 +102,54 @@ namespace TJAPlayer3
         public static int SelectCardAnimMs => IsNijiiro ? 140 : 260;
         public static int SelectCardAnimPx => IsNijiiro ? 90 : 140;
         public static bool DiffCursorWraps => IsNijiiro;
+        // Nijiiro song select is a vertical scrolling list;
+        // Color keeps horizontal cards. Row proportions are
+        // scaled from measured skin bars (934x133 at 1920x1080).
+        public static int SelectListCenterRowWidth => 900;
+        public static int SelectListCenterRowHeight => 110;
+        public static int SelectListRowWidth => 760;
+        public static int SelectListRowHeight => 72;
+        public static int SelectListRowGap => 8;
+        // Measured Nijiiro colours (dominant colour of the
+        // corresponding skin images, read-only measurement;
+        // no image files copied).
+        public static Color NijiiroSelected => Color.FromArgb(240, 224, 0);
+        public static Color NijiiroModeBar => Color.FromArgb(224, 32, 64);
+        public static Color NijiiroStartBar => Color.FromArgb(240, 224, 64);
+        public static Color GenreColor(string genre)
+        {
+            if (string.IsNullOrEmpty(genre)) return Color.FromArgb(64, 192, 192);
+            if (genre.Contains("ポップス") || genre.Contains("Pops") || genre.Contains("J-POP"))
+                return Color.FromArgb(64, 192, 192);
+            if (genre.Contains("キッズ") || genre.Contains("どうよう") || genre.Contains("Kids"))
+                return Color.FromArgb(224, 224, 0);
+            if (genre.Contains("アニメ") || genre.Contains("Anime"))
+                return Color.FromArgb(224, 128, 192);
+            if (genre.Contains("ボーカロイド") || genre.Contains("Vocalo"))
+                return Color.FromArgb(192, 192, 210);
+            if (genre.Contains("ゲーム") || genre.Contains("Game"))
+                return Color.FromArgb(192, 128, 224);
+            if (genre.Contains("バラエティ") || genre.Contains("Variety"))
+                return Color.FromArgb(0, 192, 32);
+            if (genre.Contains("クラシック") || genre.Contains("Classic"))
+                return Color.FromArgb(192, 160, 0);
+            if (genre.Contains("ナムコ") || genre.Contains("Namco"))
+                return Color.FromArgb(224, 96, 32);
+            return Color.FromArgb(64, 192, 192);
+        }
+        // Measured difficulty-card colours (200x360 cards).
+        public static Color DiffColor(int diff)
+        {
+            switch (diff)
+            {
+                case 0: return Color.FromArgb(192, 32, 0);
+                case 1: return Color.FromArgb(128, 160, 0);
+                case 2: return Color.FromArgb(64, 128, 160);
+                case 3: return Color.FromArgb(160, 32, 128);
+                case 4: return Color.FromArgb(96, 32, 192);
+                default: return Color.FromArgb(120, 120, 120);
+            }
+        }
         public static int DiffCardPopPx => IsNijiiro ? 26 : 14;
 
         // ---- Song-select motion ----

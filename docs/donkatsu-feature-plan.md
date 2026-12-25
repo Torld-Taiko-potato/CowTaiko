@@ -289,3 +289,26 @@ Reference: TaikoOne (read-only reference; no code or assets copied).
   exercised standalone against the real ESE folder into a temp
   view (junctions/diff/log) before commit. Screen check pending:
   startup sync, ESE mode reading the view, --ese-sync dialog.
+
+## Implemented (2026-12-25 night, part 12: Nijiiro vertical select + measured look)
+- Cabinet correction: Color cabinet song select is horizontal
+  (existing song cards, unchanged); Nijiiro cabinet song select
+  is a vertical scrolling list (centre row selected, neighbours
+  above/below, ka moves, don opens difficulty cards, Up/Down
+  arrows move in Nijiiro). Genre board, song counter, star-level
+  chips, favourite mark and remaining time kept. F4/F8/F9/F10/F11
+  work in both cabinets.
+- Nijiiro look reverse-measured from TaikoOne skin images
+  (read-only: dimensions and dominant colours only, no image
+  files copied; all drawing is code). Base 1920x1080 scaled to
+  1280x720: song bars 934x133 genre-coloured (pops teal, kids
+  yellow, anime pink, vocaloid silver, game purple, variety
+  green, classic gold, namco orange), selected row yellow;
+  entry mode bars 1000x180 red with yellow start bar 1168x208,
+  sky-blue background; difficulty cards 200x360 with measured
+  course colours. Entry in Nijiiro is horizontal bars stacked
+  vertically; Color entry keeps wooden plaques.
+- Game-screen surroundings: lane/notes are skin-texture driven
+  in TJAP3, so no overlay was added there; Nijiiro palette is
+  applied to entry/demo/select/difficulty. Screen check pending
+  (user builds with F5 in VS).
