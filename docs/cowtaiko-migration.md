@@ -76,3 +76,30 @@ YataiDONに既にあるものは、設定・スキンでCowTaiko寄りにする:
 - Skin auto-update is disabled by default (`skin_updater = false`): no startup/title check and no 'Updating skin' overlay. Set `skin_updater = true` in config.toml to opt in manually.
 - Startup only checks that PyTaikoGreen and YataiDONNijiiro are installed (`src/libs/file/skin_catalog.h`); missing skins are downloaded in the background (or via onboarding when no usable skin exists), installed skins are not update-checked. Song-select song-number drawing is null-guarded for skins without a `song_num` text entry (PyTaikoGreen).
 - Default 1P key layout: don F/D (left) + J/K (right), kat R/E (left) + I/O (right) (`config.toml` `[keys_1p]`, defaults in `src/libs/file/config.cpp`). Confirm is don, kat moves left/right in menus, back is Escape (`back_key`). Changeable in the in-game settings keybind entries or by editing `config.toml`.
+
+## Song modes: creative / ESE / official (2026-12-26)
+
+- Song select browses one mode at a time. **F6** in song select cycles
+  creative -> ESE -> official; the current mode is shown as a pill at the
+  top-left of song select and dan select, and the choice is saved to
+  `config.toml` (`[paths] song_mode`) so it survives restarts.
+- Per-mode folders live in `[paths]`: `creative_path`, `ese_path`,
+  `official_path` for songs and `creative_dan_path`, `ese_dan_path`,
+  `official_dan_path` for dan dojo. An empty song list falls back to
+  `tja_path`; missing folders are skipped with a log line. The bundled
+  `Songs` root (collections / tutorial) is appended in every mode.
+- ESE folders are **local reference only**: charts the user fetched
+  themselves (e.g. with ESEManager) are browsed as-is. CowTaiko never
+  downloads or redistributes them; `online_songs` manifests remain a
+  `tja_path` feature and are not applied to mode folders.
+- Dan dojo follows the mode: the active mode's dan folders appear as one
+  段位道場 box in song select (unless the skin hides dan there) and are
+  what the entry-menu dan dojo scans. TaikoNauts-style `dan.json`
+  (`danSongs` / `conditions` / `conditionGauge`, charts beside the json)
+  is read in addition to the YataiDON `charts` / `exams` form.
+- The song library indexes every mode's song and dan folders at startup,
+  so search and dan title lookup keep working right after a switch.
+- On this PC `config.toml` points creative at the TaikoNauts creative
+  folder, ESE at the local 本家譜面 folder, official at
+  `CowTaikoOfficial/` (git-ignored), and creative dan at
+  `2027前半創作段位`. ESE/official dan folders are unset/empty for now.

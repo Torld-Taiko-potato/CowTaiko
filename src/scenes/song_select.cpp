@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <string_view>
 
+#include "../libs/cowtaiko_mode.h"
 #include "../libs/input/input.h"
 #include "../libs/network/network.h"
 #include "../libs/network/online_songs.h"
@@ -66,7 +67,7 @@ void SongSelectScreen::on_screen_start() {
     navigator.is_2p = is_2p_screen();
     navigator.waiwai = is_waiwai_screen();
     navigator.start_path = global_data.config->paths.start_path;
-    navigator.init(global_data.config->paths.tja_path);
+    navigator.init(cowtaiko::active_song_paths(*global_data.config));
 #ifndef __EMSCRIPTEN__
     stats_stop.request_stop();
 
@@ -76,9 +77,9 @@ void SongSelectScreen::on_screen_start() {
 
     stats_stop = std::stop_source{};
 
-    if (!global_data.config->paths.tja_path.empty()) {
+    if (const auto paths = cowtaiko::active_song_paths(*global_data.config); !paths.empty()) {
         stats_future =
-            std::async(std::launch::async, [paths = global_data.config->paths.tja_path, stop = stats_stop.get_token()] {
+            std::async(std::launch::async, [paths, stop = stats_stop.get_token()] {
                 return navigator.get_statistics(paths, stop);
             });
     }
@@ -513,6 +514,42 @@ void SongSelectScreen::handle_touch() {
     press_touch_drum(touch->start);
 }
 
+void SongSelectScreen::switch_song_mode() {
+    Config& config = *global_data.config;
+    const CowTaikoMode mode = cowtaiko::next_mode(cowtaiko::current_mode(config));
+    config.paths.song_mode = cowtaiko::mode_name(mode);
+    save_config(config);
+    // A dan folder picked in the previous mode must not leak into this one.
+    for (auto& folder : global_data.dan_folder) {
+        folder.clear();
+    }
+    for (auto& session : global_data.session_data) {
+        session.selected_dan_folder.clear();
+    }
+    search_box.reset();
+    diff_sort_selector.reset();
+    state = SongSelectState::BROWSING;
+    player->reset_selection();
+    navigator.switch_roots(cowtaiko::active_song_paths(config));
+    navigator.refresh_scores();
+    bgm_dir.clear();
+#ifndef __EMSCRIPTEN__
+    stats_stop.request_stop();
+    if (stats_future.valid()) {
+        stats_future.wait();
+    }
+    stats_stop = std::stop_source{};
+    if (const auto paths = cowtaiko::active_song_paths(config); !paths.empty()) {
+        stats_future =
+            std::async(std::launch::async, [paths, stop = stats_stop.get_token()] {
+                return navigator.get_statistics(paths, stop);
+            });
+    }
+#endif
+    spdlog::info("CowTaiko song mode: {}", config.paths.song_mode);
+    notify(std::string("モード: ") + cowtaiko::mode_label(mode));
+}
+
 void SongSelectScreen::handle_input(double current_ms) {
     // once time is up on the wheel the pick is the timer's
     const bool timed_out = select_timeout_pending && state == SongSelectState::BROWSING;
@@ -526,6 +563,11 @@ void SongSelectScreen::handle_input(double current_ms) {
     if (state == SongSelectState::SONG_SELECTED && navigator.get_diff_fade_in() < 1.0f) {
         clear_input_buffers();
         take_touch_pointer();
+        return;
+    }
+    if (state == SongSelectState::BROWSING && !is_2p_screen() && !uses_session_timer() &&
+        key_pressed(SDL_SCANCODE_F6)) {
+        switch_song_mode();
         return;
     }
     handle_touch();
@@ -742,6 +784,7 @@ Screens SongSelectScreen::on_screen_end(Screens next_screen) {
 
 void SongSelectScreen::draw_overlays() {
     script->draw_overlays(state);
+    cowtaiko::draw_mode_overlay(*global_data.config);
 
     if (!uses_session_timer() && song_num && !script->draw_song_num()) {
         // Some skins (PyTaikoGreen) have no "song_num" text entry; skip instead of crashing.

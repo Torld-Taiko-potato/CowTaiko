@@ -116,6 +116,8 @@ private:
 
     void request_directory(const fs::path& path);
     void clear_directory_state(bool keep_genre_bg = false);
+    void discover_collection_folders();
+    void rebuild_roots(std::vector<fs::path> songs_paths);
     void load_all_roots();
     fs::path resolve_start_path();
     void load_start_folder();
@@ -152,6 +154,9 @@ public:
     void cancel_loading();
     void preload(std::vector<fs::path> songs_paths);
     void init(std::vector<fs::path> songs_paths);
+    // CowTaiko mode switch: browse new roots in place, keeping the song library
+    // (which indexes every mode) so search and dan lookup keep working.
+    void switch_roots(std::vector<fs::path> songs_paths);
     // Drops every box's labels and images (they reload on screen), keeping the list and cursor.
     void release_text();
 

@@ -5,6 +5,7 @@
 #include "../libs/file/filesystem.h"
 #include "../libs/file/scores.h"
 #include "../libs/file/script.h"
+#include "../libs/cowtaiko_mode.h"
 #include "../libs/global_data.h"
 #include "../libs/input/input.h"
 #include "../libs/network/online_songs.h"
@@ -83,7 +84,7 @@ void LoadingScreen::load_song_hashes(bool populate_library) {
 
         const std::unordered_map<std::string, SongCacheEntry> cache = scores_manager.load_song_cache();
         const float listing_share = cache.empty() ? 0.0f : 0.5f;
-        songs = get_song_files(global_data.config->paths.tja_path, [&](size_t found) {
+        songs = get_song_files(cowtaiko::library_paths(*global_data.config), [&](size_t found) {
             if (!cache.empty()) {
                 progress = listing_share * std::min(1.0f, static_cast<float>(found) / cache.size());
             }
@@ -220,7 +221,7 @@ void LoadingScreen::load_song_hashes(bool populate_library) {
 }
 
 void LoadingScreen::load_navigator() {
-    navigator.preload(global_data.config->paths.tja_path);
+    navigator.preload(cowtaiko::active_song_paths(*global_data.config));
 }
 
 Screens LoadingScreen::on_screen_end(Screens next_screen) {

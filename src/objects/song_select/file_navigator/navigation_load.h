@@ -98,6 +98,7 @@ struct LoadRequest {
     std::vector<fs::path> summary_paths;
     std::string search;
     bool hide_dan = false;
+    std::vector<fs::path> dan_paths; // CowTaiko: active mode's dan folders, shown as one dojo box
     bool hide_collections = false;
     bool waiwai = false;
     bool waiwai_box = true;

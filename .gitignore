@@ -65,3 +65,6 @@ YataiDON.wasm
 # CowTaiko local (personal paths)
 /cowtaiko-local/
 /.vs/
+
+# CowTaiko official charts (local copy, separate repo)
+/CowTaikoOfficial/

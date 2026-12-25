@@ -9,6 +9,7 @@
 #include <string_view>
 #include <unordered_set>
 
+#include "../libs/cowtaiko_mode.h"
 #include "../libs/file/scores.h"
 #include "../libs/input/input.h"
 #include "../libs/network/network.h"
@@ -366,7 +367,7 @@ void OnlineSongSelectScreen::search() {
         navigator.end_remote();
         state = SongSelectState::BROWSING;
         player->reset_selection();
-        navigator.init(global_data.config->paths.tja_path);
+        navigator.init(cowtaiko::active_song_paths(*global_data.config));
     }
     match_socket.connect(own_access_code());
     match_socket.send(hello_message());
@@ -606,7 +607,7 @@ std::optional<Screens> OnlineSongSelectScreen::update() {
         }
         std::ranges::sort(navigator.online_shared);
         navigator.end_remote();
-        navigator.init(global_data.config->paths.tja_path);
+        navigator.init(cowtaiko::active_song_paths(*global_data.config));
     }
     if (online.matched && online.host && !online.opponent_left && !navigator.online_shared.empty()) {
         send_view();

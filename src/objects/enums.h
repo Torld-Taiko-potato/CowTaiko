@@ -104,9 +104,9 @@ inline int genre_to_ref_frame(GenreIndex genre) {
 
 inline const std::map<GenreIndex, std::set<std::string>> GENRE_MAP = {
     {GenreIndex::TUTORIAL, {"TUTORIAL"}},
-    {GenreIndex::JPOP, {"J-POP"}},
+    {GenreIndex::JPOP, {"J-POP", "ポップス"}},
     {GenreIndex::ANIME, {"ANIME", "アニメ"}},
-    {GenreIndex::CHILDREN, {"CHILDREN", "どうよう"}},
+    {GenreIndex::CHILDREN, {"CHILDREN", "どうよう", "キッズ"}},
     {GenreIndex::VOCALOID, {"VOCALOID", "ボーカロイド"}},
     {GenreIndex::VARIETY, {"VARIETY", "バラエティー", "バラエティ"}},
     {GenreIndex::CLASSICAL, {"CLASSICAL", "クラシック"}},

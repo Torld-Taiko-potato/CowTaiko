@@ -4,6 +4,7 @@
 #include <cmath>
 #include <random>
 
+#include "../libs/cowtaiko_mode.h"
 #include "../libs/file/filesystem.h"
 #include "../libs/file/scores.h"
 #include "../libs/file/script.h"
@@ -30,7 +31,7 @@ void GameScreen::on_screen_start() {
     SessionData& session_data = global_data.session_data[static_cast<int>(global_data.player_num)];
     const bool builtin = !builtin_chart().empty();
     if (!builtin && (session_data.selected_song.empty() || !exists(session_data.selected_song))) {
-        auto songs = get_song_files(global_data.config->paths.tja_path);
+        auto songs = get_song_files(cowtaiko::active_song_paths(*global_data.config));
         if (songs.empty()) {
             throw std::runtime_error("No songs found in tja_path, cannot load fallback song");
         }

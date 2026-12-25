@@ -5,6 +5,7 @@
 #include <iterator>
 #include <regex>
 
+#include "../libs/cowtaiko_mode.h"
 #include "../libs/file/script.h"
 #include "../libs/input/input.h"
 #include "../libs/network/online_songs.h"
@@ -67,7 +68,22 @@ void DanSelectScreen::on_screen_start() {
     if (sd_boot.selected_dan_folder.empty() && player_index < std::ssize(global_data.dan_folder)) {
         sd_boot.selected_dan_folder = global_data.dan_folder[player_index];
     }
-    fs::path dan_folder = sd_boot.selected_dan_folder;
+    // CowTaiko: dan dojo follows the song mode. A folder picked in song select
+    // scans every dan folder of the active mode; coming from the entry menu
+    // (or with a stale folder from another mode) uses the mode's folders too.
+    const CowTaikoMode mode = cowtaiko::current_mode(*global_data.config);
+    std::vector<fs::path> dan_folders = cowtaiko::active_dan_paths(*global_data.config);
+    const CowTaikoMode all_modes[] = {CowTaikoMode::Creative, CowTaikoMode::Ese, CowTaikoMode::Official};
+    const bool stale_mode_folder = std::ranges::any_of(all_modes, [&](CowTaikoMode m) {
+        return m != mode && cowtaiko::is_dan_path(*global_data.config, m, sd_boot.selected_dan_folder);
+    });
+    if (!sd_boot.selected_dan_folder.empty() && !stale_mode_folder &&
+        !cowtaiko::is_dan_path(*global_data.config, mode, sd_boot.selected_dan_folder)) {
+        dan_folders = {sd_boot.selected_dan_folder};
+    }
+    if (dan_folders.empty()) {
+        dan_folders = {sd_boot.selected_dan_folder};
+    }
 
     select_timer.reset();
     timer_started = false;
@@ -78,12 +94,12 @@ void DanSelectScreen::on_screen_start() {
     scan_begin_ms = screen_start_ms;
 
     if (legacy_blocking) {
-        dan_navigator.init({dan_folder});
+        dan_navigator.init(dan_folders);
         screen_start_ms = get_current_ms();
         scan_ready = true;
         scan_ready_ms = screen_start_ms;
     } else {
-        dan_navigator.begin_init({dan_folder});
+        dan_navigator.begin_init(dan_folders);
     }
 
     const bool from_entry = (global_data.previous_screen == "ENTRY");
@@ -456,6 +472,7 @@ void DanSelectScreen::draw() {
     }
 
     indicator->draw_top();
+    cowtaiko::draw_mode_overlay(*global_data.config);
 
     if (dan_transition.has_value()) {
         dan_transition->draw();

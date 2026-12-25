@@ -102,6 +102,7 @@ protected:
     virtual void handle_input_search();
 
     void poll_song_jump(double current_ms);
+    void switch_song_mode(); // CowTaiko: F6 cycles creative / ESE / official
     double last_jump_poll_ms = -1e9;
 
     virtual bool allows_second_player_join() { return true; }

@@ -99,6 +99,7 @@ class NavigationLoad {
     std::string player_1;
     std::string current_search;
     bool hide_dan;
+    std::vector<fs::path> dan_paths;
     bool hide_collections;
     bool waiwai;
     bool waiwai_box;
@@ -214,7 +215,7 @@ public:
     NavigationLoad(const LoadRequest& request, const std::stop_token& stop, std::function<void(PreparedEntry)> emit)
         : index(request.index), request(request), emit(std::move(emit)), cancellation_token(stop),
           cancellation(stop, [this] { abort_loading = true; }), root_paths(request.roots), language(request.language),
-          player_1(request.player_1), current_search(request.search), hide_dan(request.hide_dan),
+          player_1(request.player_1), current_search(request.search), hide_dan(request.hide_dan), dan_paths(request.dan_paths),
           hide_collections(request.hide_collections), waiwai(request.waiwai), waiwai_box(request.waiwai_box),
           is_2p(request.is_2p), ai_assigned(request.ai_assigned), online_shared(request.online_shared),
           reloading_roots(request.kind == LoadRequest::Kind::ROOTS), inline_back_def(request.back_def),
@@ -252,6 +253,20 @@ public:
             load_current_directory_async(request.path);
         }
 
+        if (!hide_dan && !dan_paths.empty() && !abort_loading &&
+            (reloading_roots || std::ranges::contains(root_paths, request.path))) {
+            // CowTaiko: the active mode's dan folders sit outside the song roots,
+            // so surface them as a single dojo box at the root listing.
+            BoxDef def;
+            def.name = "段位道場";
+            def.genre_index = GenreIndex::DAN;
+            def.genre_label = "段位道場";
+            PreparedFolder folder{dan_paths.front(), def};
+            folder.tja_count = 0;
+            folder.has_children = false;
+            folder.directory_definition = def;
+            emit(std::move(folder));
+        }
         if (ai_assigned && !abort_loading && (reloading_roots || std::ranges::contains(root_paths, request.path))) {
             add_mode_box("ai_assigned_folder", "00 AI Mission", AI_ASSIGNED_COLLECTION, "#e6be32", "#8c6a10");
         }

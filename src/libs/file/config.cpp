@@ -360,6 +360,18 @@ Config get_config() {
     }
     config.paths.start_path = fs::path(config_file["paths"]["start_path"].value_or(""));
     config.paths.skin = fs::path(config_file["paths"]["skin"].value_or(""));
+    // CowTaiko song modes (see libs/cowtaiko_mode.h). Mode folders are local
+    // references only; manifest URLs are not honoured here, so ESE charts are
+    // never fetched by the game.
+    config.paths.song_mode = config_file["paths"]["song_mode"].value_or("creative");
+    config.paths.creative_path = parsePathArrayOrDefault(config_file, "paths", "creative_path", {});
+    config.paths.ese_path = parsePathArrayOrDefault(config_file, "paths", "ese_path", {});
+    config.paths.official_path =
+        parsePathArrayOrDefault(config_file, "paths", "official_path", {fs::path("CowTaikoOfficial")});
+    config.paths.creative_dan_path = parsePathArrayOrDefault(config_file, "paths", "creative_dan_path", {});
+    config.paths.ese_dan_path = parsePathArrayOrDefault(config_file, "paths", "ese_dan_path", {});
+    config.paths.official_dan_path =
+        parsePathArrayOrDefault(config_file, "paths", "official_dan_path", {fs::path("CowTaikoOfficial") / "Dan"});
 
     // Parse keys (converting from strings to key codes)
     config.keys.exit_key = getKeyCodeOrDefault(config_file["keys"]["exit_key"].value_or("Q"), "Q");
@@ -448,9 +460,23 @@ void save_config(const Config& config) {
         tja_path_array.push_back(manifest != config.paths.song_manifests.end() ? manifest->first : path.string());
     }
 
+    auto path_array = [](const std::vector<fs::path>& paths) {
+        toml::array array;
+        for (const auto& path : paths) {
+            array.push_back(path.string());
+        }
+        return array;
+    };
     config_table.insert("paths", toml::table{{"tja_path", tja_path_array},
                                              {"start_path", config.paths.start_path.string()},
-                                             {"skin", instance_skin()}});
+                                             {"skin", instance_skin()},
+                                             {"song_mode", config.paths.song_mode},
+                                             {"creative_path", path_array(config.paths.creative_path)},
+                                             {"ese_path", path_array(config.paths.ese_path)},
+                                             {"official_path", path_array(config.paths.official_path)},
+                                             {"creative_dan_path", path_array(config.paths.creative_dan_path)},
+                                             {"ese_dan_path", path_array(config.paths.ese_dan_path)},
+                                             {"official_dan_path", path_array(config.paths.official_dan_path)}});
 
     // Keys
     auto& keys = *config_table["keys"].as_table();

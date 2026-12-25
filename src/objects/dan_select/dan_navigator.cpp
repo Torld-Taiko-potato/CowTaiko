@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <iterator>
 
+#include "../../libs/cowtaiko_mode.h"
 #include "../../libs/file/filesystem.h"
 #include "../../libs/file/scores.h"
 #include "../../libs/file/script.h"
@@ -265,7 +266,7 @@ std::optional<DanSongEntry> DanNavigator::load_song_entry(const rapidjson::Value
 
 std::optional<DanBoxData> DanNavigator::load_dan_box_data(const fs::path& json_path) {
     auto doc = read_json_file(json_path);
-    if (!doc.IsObject() || !doc.HasMember("title")) {
+    if (!doc.IsObject() || (!doc.HasMember("title") && !doc.HasMember("danSongs"))) {
         spdlog::warn("DanNavigator: {} is missing required title", json_path.string());
         return std::nullopt;
     }
@@ -283,6 +284,18 @@ std::optional<DanBoxData> DanNavigator::load_dan_box_data(const fs::path& json_p
         const std::string lang = global_data.config ? global_data.config->general.language : "en";
         title = localized_text(values, lang, LocalizedTextFallback::ENGLISH_OR_FIRST);
     }
+    if (title.empty() && doc.HasMember("danMiniPlateText") && doc["danMiniPlateText"].IsString()) {
+        title = doc["danMiniPlateText"].GetString();
+    }
+    if (title.empty()) {
+        // TaikoNauts-style dan.json: fall back to the folder name minus its number.
+        title = json_path.parent_path().filename().string();
+        const size_t space = title.find(' ');
+        if (space != std::string::npos && space + 1 < title.size() &&
+            std::isdigit(static_cast<unsigned char>(title[0]))) {
+            title = title.substr(space + 1);
+        }
+    }
     if (title.empty()) {
         spdlog::warn("DanNavigator: {} has no usable title", json_path.string());
         return std::nullopt;
@@ -292,6 +305,8 @@ std::optional<DanBoxData> DanNavigator::load_dan_box_data(const fs::path& json_p
     int dan_index = -1;
     if (doc.HasMember("dan_index") && doc["dan_index"].IsInt()) {
         dan_index = doc["dan_index"].GetInt();
+    } else if (doc.HasMember("danIndex") && doc["danIndex"].IsInt()) {
+        dan_index = doc["danIndex"].GetInt();
     } else {
         try {
             std::string dir = json_path.parent_path().filename().string();
@@ -324,6 +339,41 @@ std::optional<DanBoxData> DanNavigator::load_dan_box_data(const fs::path& json_p
             ci++;
         }
     }
+    if (songs.empty() && doc.HasMember("danSongs") && doc["danSongs"].IsArray()) {
+        // TaikoNauts-style dan.json: charts sit beside the json, named by path.
+        size_t ci = 0;
+        for (auto& chart : doc["danSongs"].GetArray()) {
+            if (chart.IsObject() && chart.HasMember("path") && chart["path"].IsString()) {
+                const std::string rel = chart["path"].GetString();
+                fs::path song_path = json_path.parent_path() / fs::path(std::u8string(rel.begin(), rel.end()));
+                std::error_code ec;
+                if (fs::is_regular_file(song_path, ec)) {
+                    const int diff = chart.HasMember("difficulty") && chart["difficulty"].IsInt()
+                                         ? chart["difficulty"].GetInt()
+                                         : 3;
+                    const std::string genre_label =
+                        chart.HasMember("genre") && chart["genre"].IsString() ? chart["genre"].GetString() : "";
+                    const bool hidden =
+                        chart.HasMember("isHidden") && chart["isHidden"].IsBool() && chart["isHidden"].GetBool();
+                    auto meta = song_metadata(song_path);
+                    const int level = meta->course_data.contains(diff) ? meta->course_data.at(diff).level : 10;
+                    songs.push_back(DanSongEntry{song_path, static_cast<int>(get_genre_index(genre_label)), diff,
+                                                 level, hidden, genre_label});
+                    std::pair<std::string, std::string> t;
+                    if (global_data.config) {
+                        const std::string& lang = global_data.config->general.language;
+                        t.first = localized_text(meta->title, lang, LocalizedTextFallback::ENGLISH);
+                        t.second = localized_text(meta->subtitle, lang, LocalizedTextFallback::NONE);
+                    }
+                    song_titles.push_back(std::move(t));
+                    kept.push_back(ci);
+                } else {
+                    spdlog::warn("DanNavigator: dan song '{}' not found beside {}", rel, json_path.string());
+                }
+            }
+            ci++;
+        }
+    }
     if (songs.empty()) {
         return std::nullopt;
     }
@@ -349,6 +399,64 @@ std::optional<DanBoxData> DanNavigator::load_dan_box_data(const fs::path& json_p
                 ex.red = red[0];
                 ex.gold = gold[0];
             }
+            exams.push_back(ex);
+        }
+    }
+
+    if (exams.empty() && doc.HasMember("conditions") && doc["conditions"].IsArray()) {
+        // TaikoNauts-style conditions: Great/Good/Miss/Roll with {red, gold}
+        // thresholds, one entry for the whole course or one per song.
+        if (doc.HasMember("conditionGauge") && doc["conditionGauge"].IsObject()) {
+            const auto& gauge = doc["conditionGauge"];
+            Exam ex;
+            ex.type = "gauge";
+            ex.range = "more";
+            ex.red = gauge.HasMember("red") && gauge["red"].IsInt() ? gauge["red"].GetInt() : 0;
+            ex.gold = gauge.HasMember("gold") && gauge["gold"].IsInt() ? gauge["gold"].GetInt() : ex.red;
+            exams.push_back(ex);
+        }
+        static const std::map<std::string, std::pair<const char*, const char*>> kTypes = {
+            {"Great", {"judgeperfect", "more"}},
+            {"Good", {"judgegood", "less"}},
+            {"Miss", {"judgebad", "less"}},
+            {"Roll", {"renda", "more"}},
+        };
+        for (auto& c : doc["conditions"].GetArray()) {
+            if (!c.IsObject() || !c.HasMember("type") || !c["type"].IsString() || !c.HasMember("threshold") ||
+                !c["threshold"].IsArray()) {
+                continue;
+            }
+            const auto it = kTypes.find(c["type"].GetString());
+            if (it == kTypes.end()) {
+                continue;
+            }
+            Exam ex;
+            ex.type = it->second.first;
+            ex.range = it->second.second;
+            std::vector<std::pair<int, int>> pairs;
+            for (auto& t : c["threshold"].GetArray()) {
+                if (t.IsObject()) {
+                    const int red = t.HasMember("red") && t["red"].IsInt() ? t["red"].GetInt() : 0;
+                    const int gold = t.HasMember("gold") && t["gold"].IsInt() ? t["gold"].GetInt() : red;
+                    pairs.emplace_back(red, gold);
+                }
+            }
+            if (pairs.empty()) {
+                continue;
+            }
+            if (pairs.size() == 1) {
+                ex.red = pairs[0].first;
+                ex.gold = pairs[0].second;
+            } else {
+                for (const size_t idx : kept) {
+                    const auto pair = idx < pairs.size() ? pairs[idx] : pairs.back();
+                    ex.song_red.push_back(pair.first);
+                    ex.song_gold.push_back(pair.second);
+                }
+                ex.red = ex.song_red[0];
+                ex.gold = ex.song_gold[0];
+            }
+            ex.gothrough = !ex.per_song();
             exams.push_back(ex);
         }
     }
@@ -539,7 +647,7 @@ std::vector<DanBoxData> DanNavigator::scan_all_data(const std::vector<fs::path>&
 
     if (data.empty() && global_data.config && !scan_abort.load()) {
         std::vector<fs::path> library;
-        for (const fs::path& lib_root : global_data.config->paths.tja_path) {
+        for (const fs::path& lib_root : cowtaiko::active_song_paths(*global_data.config)) {
             if (!std::ranges::contains(song_paths, lib_root)) {
                 library.push_back(lib_root);
             }

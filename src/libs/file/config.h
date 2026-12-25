@@ -67,6 +67,17 @@ struct PathsConfig {
     online_songs::Manifests song_manifests; // tja_path entries that are manifest URLs, and the mirror each became
     fs::path start_path; // box folder song select opens in: absolute or relative to a tja_path; empty for the roots
     fs::path skin;
+    // CowTaiko song modes: "creative" / "ese" / "official" (see libs/cowtaiko_mode.h).
+    // Each mode lists the local folders song select browses; an empty song list falls
+    // back to tja_path. ESE folders are only ever read locally: nothing here is
+    // downloaded or redistributed (online_songs manifests stay in tja_path only).
+    std::string song_mode = "creative";
+    std::vector<fs::path> creative_path;
+    std::vector<fs::path> ese_path;
+    std::vector<fs::path> official_path{fs::path("CowTaikoOfficial")};
+    std::vector<fs::path> creative_dan_path;
+    std::vector<fs::path> ese_dan_path;
+    std::vector<fs::path> official_dan_path{fs::path("CowTaikoOfficial") / "Dan"};
 };
 
 struct KeysConfig {

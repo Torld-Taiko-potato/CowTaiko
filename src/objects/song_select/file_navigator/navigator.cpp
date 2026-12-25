@@ -6,6 +6,7 @@
 #include <limits>
 #include <random>
 
+#include "../../../libs/cowtaiko_mode.h"
 #include "../../../libs/file/filesystem.h"
 #include "../../../libs/gfx/text.h"
 #include "../../../libs/network/network.h"
@@ -211,6 +212,28 @@ void Navigator::reset_library() {
     is_preloaded = false;
 }
 
+void Navigator::discover_collection_folders() {
+    recent_folder_path.reset();
+    favorite_folder_path.reset();
+    for (const fs::path& root_path : root_paths) {
+        std::error_code ec;
+        for (const auto& entry : fs::directory_iterator(root_path, ec)) {
+            if (!fs::is_directory(entry, ec) || !folder_scanner.has_def_file(entry.path())) {
+                continue;
+            }
+            BoxDef bd = parse_box_def(entry.path());
+            if (bd.collection == "RECENT" && !recent_folder_path) {
+                recent_folder_path = entry.path();
+            }
+            if (bd.collection == "FAVORITE" && !favorite_folder_path) {
+                favorite_folder_path = entry.path();
+            }
+        }
+    }
+    set_song_list_folders(favorite_folder_path.value_or(fs::path()), recent_folder_path.value_or(fs::path()));
+    reload_favorites();
+}
+
 void Navigator::preload(std::vector<fs::path> songs_paths) {
     if (is_preloaded) {
         return;
@@ -226,24 +249,46 @@ void Navigator::preload(std::vector<fs::path> songs_paths) {
     open_index = 0;
 
     get_song_library_loader().start(songs_paths);
+    discover_collection_folders();
+    is_preloaded = true;
+}
 
-    for (const fs::path& root_path : songs_paths) {
-        for (const auto& entry : fs::directory_iterator(root_path)) {
-            if (!fs::is_directory(entry) || !folder_scanner.has_def_file(entry.path())) {
-                continue;
-            }
-            BoxDef bd = parse_box_def(entry.path());
-            if (bd.collection == "RECENT" && !recent_folder_path) {
-                recent_folder_path = entry.path();
-            }
-            if (bd.collection == "FAVORITE" && !favorite_folder_path) {
-                favorite_folder_path = entry.path();
-            }
+void Navigator::rebuild_roots(std::vector<fs::path> songs_paths) {
+    for (fs::path& root : songs_paths) {
+        if (root.filename().empty()) {
+            root = root.parent_path();
         }
     }
-    set_song_list_folders(favorite_folder_path.value_or(fs::path()), recent_folder_path.value_or(fs::path()));
-    reload_favorites();
-    is_preloaded = true;
+    cancel_loading();
+    is_inline = false;
+    inline_state.reset();
+    pending_inline_path.reset();
+    pending_inline_folder = nullptr;
+    genre_bg.reset();
+    awaiting_diff_sort = false;
+    diff_sort_filter.reset();
+    diff_sort_scope.reset();
+    reopen_folder_path.reset();
+    reopen_song_path.reset();
+    restore_cursor_path.reset();
+    open_start_folder.reset();
+    start_folder.clear();
+    current_search.clear();
+    items.clear();
+    open_index = 0;
+    folder_scanner.clear();
+    box_def_cache.clear();
+    invalidate_folder_summaries();
+    root_paths = std::move(songs_paths);
+    discover_collection_folders();
+    is_init = false;
+}
+
+void Navigator::switch_roots(std::vector<fs::path> songs_paths) {
+    rebuild_roots(std::move(songs_paths));
+    emit_wheel_event(WHEEL_EVENT_SCENE_ENTRY);
+    load_all_roots();
+    is_init = true;
 }
 
 void Navigator::reload_favorites() {
@@ -259,6 +304,17 @@ void Navigator::reload_favorites() {
 void Navigator::init(std::vector<fs::path> songs_paths) {
     t_background = tex.get_texture("box/background");
     emit_wheel_event(WHEEL_EVENT_SCENE_ENTRY);
+    {
+        std::vector<fs::path> normalized = songs_paths;
+        for (fs::path& root : normalized) {
+            if (root.filename().empty()) {
+                root = root.parent_path();
+            }
+        }
+        if (is_preloaded && normalized != root_paths) {
+            rebuild_roots(std::move(normalized));
+        }
+    }
     if (is_init &&
         (hide_dan != built_hide_dan || hide_collections != built_hide_collections || waiwai != built_waiwai ||
          is_2p != built_is_2p || ai_assigned != built_ai_assigned || online_shared != built_online_shared)) {
@@ -445,6 +501,7 @@ LoadRequest Navigator::make_load_request(LoadRequest::Kind kind, const fs::path&
     request.score_revision = score_revision;
     request.search = current_search;
     request.hide_dan = hide_dan;
+    request.dan_paths = global_data.config ? cowtaiko::active_dan_paths(*global_data.config) : std::vector<fs::path>{};
     request.hide_collections = hide_collections;
     request.waiwai = waiwai;
     request.waiwai_box = !tex.options[SCO::DISABLE_WAIWAI];
