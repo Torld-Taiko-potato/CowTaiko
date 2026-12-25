@@ -1522,7 +1522,7 @@ namespace TJAPlayer3
             sw.WriteLine( "ModeDanPathESE={0}", this.strModeDanPathESE );
             sw.WriteLine( "ModeDanPathOfficial={0}", this.strModeDanPathOfficial );
             sw.WriteLine( "OfficialChartsUrl={0}", this.strOfficialChartsUrl );
-            sw.WriteLine( "; CowTaiko ESE sync (fetching is done by the user with ESEManager; this only syncs the fetched folder into the ESE\ junction view)." );
+            sw.WriteLine( "; CowTaiko ESE sync (fetching is done by the user with ESEManager; this only syncs the fetched folder into the ESE\\ junction view)." );
             sw.WriteLine( "EseSyncEnabled={0}", this.nEseSyncEnabled );
             sw.WriteLine( "EseSyncIntervalHours={0}", this.nEseSyncIntervalHours );
             sw.WriteLine( "EseSyncSource={0}", this.strEseSyncSource );
