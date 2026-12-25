@@ -103,3 +103,49 @@ YataiDONに既にあるものは、設定・スキンでCowTaiko寄りにする:
   folder, ESE at the local 本家譜面 folder, official at
   `CowTaikoOfficial/` (git-ignored), and creative dan at
   `2027前半創作段位`. ESE/official dan folders are unset/empty for now.
+
+## Skin re-download (2026-12-26)
+
+- Both required skins were re-fetched from scratch at the user's request
+  ("the skins may be generally broken, re-download them"). The previous
+  installs were moved aside first, not deleted:
+  `cowtaiko-local/skin-backup-20261226-0159/` (PyTaikoGreen 12,341 files /
+  635,760,054 bytes; YataiDONNijiiro 6,789 files / 667,306,316 bytes).
+- Fetch method mirrors `Updater::download()` / `update_skin()`
+  (`src/libs/network/updater.cpp`): manifest
+  `{repo}/raw/branch/main/checksums.sha256`, files from
+  `{repo}/media/branch/main/` then `{repo}/raw/branch/main/`, 16 parallel,
+  per-file SHA-256 verified against the manifest. Repos are the ones in
+  `src/libs/file/skin_catalog.h`
+  (`https://ese.tjadataba.se/Yonokid/PyTaikoGreen`,
+  `https://ese.tjadataba.se/Yonokid/YataiDONNijiiro`).
+  Script, manifests, download/verify logs and `summary.json` are in
+  `cowtaiko-local/skin-redownload-20261226/`.
+- Result, verified complete (independent re-hash against the manifests:
+  0 missing, 0 extra, 0 mismatches for both):
+  PyTaikoGreen 12,483/12,483 files, 1,003,173,854 bytes;
+  YataiDONNijiiro 6,788/6,788 files, 666,551,437 bytes; 0 failures.
+- What was actually wrong: the old PyTaikoGreen was an incomplete install,
+  missing exactly 142 manifest files (Videos 72, Sounds 69, and
+  `text_config.json` 1) with no hash mismatches in what was present.
+  The missing `text_config.json` is why `song_num` / `free_play` /
+  `entry_wait_pill` were absent and `free_play` errors filled the log, and
+  the missing Videos folder caused the `op_videos` / `attract_videos`
+  warnings. The old YataiDONNijiiro was already complete against the
+  manifest (only extra file: its own `checksums.sha256`, which the updater
+  skips, so the fresh install has none).
+- After the re-download: PyTaikoGreen `text_config.json` (222 keys) defines
+  `song_num`, `free_play` and `entry_wait_pill`; YataiDONNijiiro
+  `text_config.json` (137 keys) defines `song_num`, `free_play` and
+  `song_num_max`, and gets `entry_wait_pill` from its parent PyTaikoGreen
+  (`screen.parent`). `song_num_max` is not in PyTaikoGreen and nothing in
+  its scripts or in `src/` references it. The `song_num` null guard in
+  song select stays as a safety net.
+- Verification: `cmake --build build` (MSYS2 MINGW64, Ninja) = no work to
+  do, exit 0 (no code changed). Launched the game in the user session with
+  each skin in turn: both reached TITLE with no `free_play` / skin-config
+  key errors and no video-folder warnings in `latest.log`. GUI appearance
+  was not visually checked. Test instances were stopped afterwards, config
+  restored to skin `PyTaikoGreen`, language `ja`, `skin_updater = false`,
+  `song_mode = 'creative'`, and the temporary scheduled task was deleted.
+  The backup folder above is retained.
