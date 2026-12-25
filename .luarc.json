@@ -1,0 +1,4 @@
+{
+  "diagnostics.globals": ["tex", "anim", "text",
+        "audio"]
+}

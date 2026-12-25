@@ -1,0 +1,59 @@
+const PERSISTED = ["config.toml", "scores.db"];
+const SYNC_MS = 10000;
+const SONG_MANIFEST = "https://yataidon-hiroba.tjadataba.se/song_manifest";
+const DEFAULT_CONFIG = `[paths]\nskin = "PyTaikoGreen"\ntja_path = [ 'Songs', '${SONG_MANIFEST}' ]\n`;
+
+function copyFile(from, to) {
+    if (FS.analyzePath(from).exists) FS.writeFile(to, FS.readFile(from));
+}
+
+function persistSave() {
+    PERSISTED.forEach((name) => copyFile("/" + name, "/persist/" + name));
+    FS.syncfs(false, (err) => err && console.warn("persist: save failed", err));
+}
+
+function addSongManifest() {
+    if (localStorage.getItem("songManifestAdded")) return;
+    localStorage.setItem("songManifestAdded", "1");
+    const config = FS.readFile("/config.toml", { encoding: "utf8" });
+    if (config.includes(SONG_MANIFEST)) return;
+    const withList = config.replace(
+        /^(tja_path = \[.*?)\s*\]$/m,
+        `$1, '${SONG_MANIFEST}' ]`,
+    );
+    const updated =
+        withList !== config
+            ? withList
+            : config.replace(
+                  /^\[paths\]$/m,
+                  `[paths]\ntja_path = [ 'Songs', '${SONG_MANIFEST}' ]`,
+              );
+    FS.writeFile("/config.toml", updated);
+}
+
+if (!Module.replayId) {
+    Module.preRun = Module.preRun || [];
+    Module.preRun.push(() => {
+        FS.mkdir("/persist");
+        FS.mount(IDBFS, {}, "/persist");
+        FS.mkdirTree("/cache/songs");
+        FS.mount(IDBFS, {}, "/cache/songs");
+        addRunDependency("persist");
+        FS.syncfs(true, (err) => {
+            if (err) console.warn("persist: load failed", err);
+            else
+                PERSISTED.forEach((name) =>
+                    copyFile("/persist/" + name, "/" + name),
+                );
+            if (FS.analyzePath("/config.toml").exists) addSongManifest();
+            else FS.writeFile("/config.toml", DEFAULT_CONFIG);
+            removeRunDependency("persist");
+            setInterval(persistSave, SYNC_MS);
+            document.addEventListener(
+                "visibilitychange",
+                () => document.hidden && persistSave(),
+            );
+            window.addEventListener("pagehide", persistSave);
+        });
+    });
+}

@@ -1,0 +1,534 @@
+name: Build YataiDON Desktop
+
+on:
+  workflow_call:
+
+jobs:
+  build-linux:
+    name: Build on Linux
+    runs-on: ubuntu-26.04
+    container:
+      image: ubuntu:24.04
+      options: --dns 1.1.1.1 --dns 8.8.8.8
+    defaults:
+      run:
+        shell: bash
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 500M
+
+    steps:
+      - name: Bootstrap container
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            sudo git ca-certificates curl python3 build-essential g++-14 gcc-14
+
+      - name: Configure Git credentials
+        run: |
+          git config --global url."https://${{ secrets.GITEA_USER }}:${{ secrets.GITEA_TOKEN }}@ese.tjadataba.se/".insteadOf "https://ese.tjadataba.se/"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Point apt at cached archives
+        id: apt-cache
+        run: |
+          mkdir -p .apt-cache/partial
+          echo "Dir::Cache::archives \"$PWD/.apt-cache\";" | sudo tee /etc/apt/apt.conf.d/99-ci-archives
+          echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache apt archives
+        uses: actions/cache@v4
+        with:
+          path: .apt-cache/*.deb
+          key: apt-${{ runner.os }}-${{ steps.apt-cache.outputs.week }}
+          restore-keys: apt-${{ runner.os }}-
+
+      - name: Install dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+          NEEDRESTART_MODE: a
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake \
+            ccache \
+            ninja-build \
+            pkg-config \
+            patchelf \
+            libssl-dev \
+            libnfc-dev \
+            libx11-dev \
+            libxrandr-dev \
+            libxinerama-dev \
+            libxcursor-dev \
+            libxi-dev \
+            libxtst-dev \
+            libgl1-mesa-dev \
+            libasound2-dev \
+            libpulse-dev \
+            libjack-dev \
+            liblua5.4-dev \
+            nasm \
+            libxext-dev \
+            libxfixes-dev \
+            libxss-dev \
+            libxkbcommon-dev \
+            libdrm-dev \
+            libgbm-dev \
+            libegl1-mesa-dev \
+            libgles2-mesa-dev \
+            libdbus-1-dev \
+            libibus-1.0-dev \
+            libudev-dev \
+            libpipewire-0.3-dev \
+            libwayland-dev \
+            wayland-protocols \
+            libdecor-0-dev \
+            liburing-dev
+
+      - name: Cache static FFmpeg
+        uses: actions/cache@v4
+        with:
+          path: .linux-ffmpeg
+          key: ffmpeg-linux-ubuntu24.04-${{ hashFiles('tools/build_ffmpeg_linux.sh') }}
+
+      - name: Build static FFmpeg
+        run: test -d .linux-ffmpeg/lib || bash tools/build_ffmpeg_linux.sh
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-linux-baseline-${{ github.sha }}
+          restore-keys: ccache-linux-baseline-
+
+      - name: Cache CMake dependencies
+        uses: actions/cache@v4
+        with:
+          path: .cmake-deps
+          key: cmake-deps-${{ runner.os }}-${{ hashFiles('cmake/deps.cmake') }}
+          restore-keys: cmake-deps-${{ runner.os }}-
+
+      - name: Cache CMake configure
+        uses: actions/cache@v4
+        with:
+          path: |
+            build
+            !build/**/*.o
+            !build/**/*.obj
+          key: cmake-configure-desktop-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', '.github/workflows/build-desktop.yml') }}
+          # after a CMake change, reconfigure the last tree instead of starting over: Ninja keeps
+          # its record of what is built, so the dependencies are not all rebuilt
+          restore-keys: cmake-configure-desktop-${{ runner.os }}-
+
+      - name: Shaderc cache key
+        id: shaderc-key
+        # only the bgfx lines of deps.cmake and the bgfx patch, so other dependency changes keep it
+        run: |
+          echo "key=shaderc-${{ runner.os }}-$({ grep -E 'bgfx|bimg|/bx/|_bx_|BGFX_' cmake/deps.cmake; cat cmake/patches/bgfx.patch; } | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache shaderc
+        uses: actions/cache@v4
+        with:
+          path: .shaderc
+          # bgfx's tools are most of a bgfx build; reuse the shaderc built for the same bgfx pins
+          key: ${{ steps.shaderc-key.outputs.key }}
+
+      - name: Configure CMake
+        run: |
+          shaderc=""
+          [ -x .shaderc/shaderc ] && shaderc="$PWD/.shaderc/shaderc"
+          cmake -B build \
+            -G Ninja \
+            -DYATAIDON_HOST_SHADERC="$shaderc" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER=g++-14 \
+            -DCMAKE_C_COMPILER=gcc-14 \
+            -DYATAIDON_LIBNFC=${{ secrets.NETWORK_URL != '' && secrets.NETWORK_AUTH_KEY != '' && 'ON' || 'OFF' }} \
+            -DYATAIDON_STATIC_DEPS=ON \
+            -DYATAIDON_GFX_BACKEND=bgfx \
+            -DYATAIDON_FFMPEG_PREFIX="$PWD/.linux-ffmpeg" \
+            -DYATAIDON_UPDATE_CHECK=ON \
+            -DNETWORK_URL="${{ secrets.NETWORK_URL }}" \
+            -DNETWORK_AUTH_KEY="${{ secrets.NETWORK_AUTH_KEY }}"
+
+      - name: Build
+        run: |
+          cmake --build build --config Release
+          ccache --show-stats
+          if [ ! -x .shaderc/shaderc ]; then
+            mkdir -p .shaderc && cp .cmake-deps/bgfx-build/cmake/bgfx/shaderc .shaderc/
+          fi
+
+      - name: Prepare release package
+        run: |
+          mkdir -p release/YataiDON-Linux
+          cp build/bin/YataiDON release/YataiDON-Linux/
+          cp -r shader release/YataiDON-Linux/
+          cp -r Songs release/YataiDON-Linux/
+          chmod +x release/YataiDON-Linux/YataiDON
+
+          # FFmpeg, SDL3, libsndfile and its codecs are static; only
+          # libsamplerate and libnfc still ship as shared libraries.
+          mkdir -p release/YataiDON-Linux/lib
+          ldd build/bin/YataiDON | awk '$2 == "=>" && $3 ~ /^\// {print $3}' | \
+            { grep -E '/(libsamplerate|libnfc)\.so' || true; } | \
+            xargs -r -I{} cp -L {} release/YataiDON-Linux/lib/
+
+          # libnfc and its dependency tree, excluding the host's glibc/loader.
+          nfc_library=$(ldd build/bin/YataiDON | awk '$1 ~ /^libnfc\.so/ && $2 == "=>" {print $3}')
+          if [ -n "$nfc_library" ]; then
+            nfc_dependencies=$(ldd "$nfc_library")
+            if grep -q 'not found' <<< "$nfc_dependencies"; then
+              echo "Unresolved libnfc dependencies:" >&2
+              echo "$nfc_dependencies" >&2
+              exit 1
+            fi
+            while IFS= read -r dependency; do
+              cp -L "$dependency" release/YataiDON-Linux/lib/
+            done < <(awk '$2 == "=>" && $3 ~ /^\// && $1 !~ /^lib(c|m|dl|rt|pthread|resolv|util|anl|nsl)\.so/ {print $3}' <<< "$nfc_dependencies")
+          fi
+
+          # Patch rpath: binary looks in $ORIGIN/lib, bundled .so files look in $ORIGIN
+          patchelf --set-rpath '$ORIGIN/lib' release/YataiDON-Linux/YataiDON
+          for so in release/YataiDON-Linux/lib/*.so*; do
+            [ -f "$so" ] && patchelf --set-rpath '$ORIGIN' "$so" 2>/dev/null || true
+          done
+
+          # Checksums — binary + shader + lib
+          (
+            cd release/YataiDON-Linux
+            sha256sum YataiDON
+            find shader -type f | sort | xargs sha256sum
+            [ -d lib ] && find lib -type f | sort | xargs sha256sum || true
+          ) > release/YataiDON-Linux/checksums-linux.sha256
+
+      - name: Upload Linux package
+        uses: actions/upload-artifact@v4
+        with:
+          name: YataiDON-Linux
+          path: release/YataiDON-Linux/
+          include-hidden-files: true
+          if-no-files-found: error
+
+  build-windows:
+    name: Build on Windows
+    runs-on: windows-latest
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 500M
+
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Configure Git credentials
+        shell: bash
+        run: |
+          git config --global url."https://${{ secrets.GITEA_USER }}:${{ secrets.GITEA_TOKEN }}@ese.tjadataba.se/".insteadOf "https://ese.tjadataba.se/"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Install dependencies
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cppwinrt
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ccache
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkg-config
+            mingw-w64-ucrt-x86_64-libsndfile
+            mingw-w64-ucrt-x86_64-libsamplerate
+            mingw-w64-ucrt-x86_64-lua
+            mingw-w64-ucrt-x86_64-ffmpeg
+            mingw-w64-ucrt-x86_64-sdl3
+            mingw-w64-ucrt-x86_64-libidn2
+            mingw-w64-ucrt-x86_64-opus
+            git
+            make
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ runner.os }}-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-
+
+      - name: Cache CMake dependencies
+        uses: actions/cache@v4
+        with:
+          path: .cmake-deps
+          key: cmake-deps-${{ runner.os }}-${{ hashFiles('cmake/deps.cmake') }}
+          restore-keys: cmake-deps-${{ runner.os }}-
+
+      - name: Cache CMake configure
+        uses: actions/cache@v4
+        with:
+          path: |
+            build
+            !build/**/*.o
+            !build/**/*.obj
+          key: cmake-configure-desktop-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', '.github/workflows/build-desktop.yml') }}
+          # after a CMake change, reconfigure the last tree instead of starting over: Ninja keeps
+          # its record of what is built, so the dependencies are not all rebuilt
+          restore-keys: cmake-configure-desktop-${{ runner.os }}-
+
+      - name: Configure CMake
+        run: |
+          cmake -B build \
+            -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER=g++ \
+            -DCMAKE_C_COMPILER=gcc \
+            -DYATAIDON_LIBNFC=OFF \
+            -DYATAIDON_UPDATE_CHECK=ON \
+            -DNETWORK_URL="${{ secrets.NETWORK_URL }}" \
+            -DNETWORK_AUTH_KEY="${{ secrets.NETWORK_AUTH_KEY }}"
+
+      - name: Build
+        run: |
+          cmake --build build --config Release
+          ccache --show-stats
+
+      - name: Upload unsigned exe
+        if: github.repository_owner == 'Yonokid'
+        id: unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-windows
+          path: build/bin/YataiDON.exe
+
+      - name: Read version
+        if: github.repository_owner == 'Yonokid'
+        id: version
+        shell: bash
+        run: echo "version=$(sed -n 's/^project(YataiDON VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)" >> "$GITHUB_OUTPUT"
+
+      # waits for the manual approval in SignPath, then overwrites the exe
+      # TODO: drop the workflow check once the SignPath release certificate is active
+      - name: Sign exe
+        if: github.repository_owner == 'Yonokid' && github.workflow != 'Release YataiDON'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: a0754b05-3991-4ebb-9a30-99da57557a78
+          project-slug: YataiDON
+          # only the release run gets the trusted certificate
+          signing-policy-slug: ${{ github.workflow == 'Release YataiDON' && 'release-signing' || 'test-signing' }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: build/bin
+
+      - name: Prepare release package
+        shell: bash
+        run: |
+          mkdir -p release/YataiDON-Windows
+          cp build/bin/YataiDON.exe release/YataiDON-Windows/
+          cp build/bin/*.dll release/YataiDON-Windows/ 2>/dev/null || true
+          cp -r shader release/YataiDON-Windows/
+          cp -r Songs release/YataiDON-Windows/
+
+          # Checksums — binary + dlls + shader
+          (
+            cd release/YataiDON-Windows
+            sha256sum YataiDON.exe
+            find shader -type f | sort | xargs sha256sum
+            find . -maxdepth 1 -name "*.dll" | sort | xargs sha256sum
+          ) > release/YataiDON-Windows/checksums-windows.sha256
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: YataiDON-Windows
+          include-hidden-files: true
+          path: release/YataiDON-Windows/
+          if-no-files-found: error
+
+  build-macos:
+    name: Build on macOS
+    runs-on: macos-26
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 500M
+
+    steps:
+      - name: Select Xcode 26.6
+        run: sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer
+
+      - name: Configure Git credentials
+        run: |
+          git config --global credential.helper ""
+          git config --global url."https://${{ secrets.GITEA_USER }}:${{ secrets.GITEA_TOKEN }}@ese.tjadataba.se/".insteadOf "https://ese.tjadataba.se/"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Install dependencies
+        run: |
+          brew install \
+            cmake \
+            ccache \
+            ninja \
+            pkg-config \
+            ffmpeg \
+            sdl3 \
+            dylibbundler \
+            libnfc \
+            libogg \
+            libvorbis \
+            flac \
+            opus \
+            lame \
+            mpg123 \
+            speex \
+            libsndfile \
+            libidn2
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ runner.os }}-${{ github.sha }}
+          restore-keys: ccache-${{ runner.os }}-
+
+      - name: Cache CMake dependencies
+        uses: actions/cache@v4
+        with:
+          path: .cmake-deps
+          key: cmake-deps-${{ runner.os }}-${{ hashFiles('cmake/deps.cmake') }}
+          restore-keys: cmake-deps-${{ runner.os }}-
+
+      - name: Cache CMake configure
+        uses: actions/cache@v4
+        with:
+          path: |
+            build
+            !build/**/*.o
+            !build/**/*.obj
+          key: cmake-configure-desktop-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', '.github/workflows/build-desktop.yml') }}
+          # after a CMake change, reconfigure the last tree instead of starting over: Ninja keeps
+          # its record of what is built, so the dependencies are not all rebuilt
+          restore-keys: cmake-configure-desktop-${{ runner.os }}-
+
+      - name: Shaderc cache key
+        id: shaderc-key
+        # only the bgfx lines of deps.cmake and the bgfx patch, so other dependency changes keep it
+        run: |
+          echo "key=shaderc-${{ runner.os }}-$({ grep -E 'bgfx|bimg|/bx/|_bx_|BGFX_' cmake/deps.cmake; cat cmake/patches/bgfx.patch; } | git hash-object --stdin)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache shaderc
+        uses: actions/cache@v4
+        with:
+          path: .shaderc
+          # bgfx's tools are most of a bgfx build; reuse the shaderc built for the same bgfx pins
+          key: ${{ steps.shaderc-key.outputs.key }}
+
+      - name: Configure CMake
+        run: |
+          export PKG_CONFIG_PATH="$(brew --prefix)/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+          shaderc=""
+          [ -x .shaderc/shaderc ] && shaderc="$PWD/.shaderc/shaderc"
+          cmake -B build \
+            -DYATAIDON_HOST_SHADERC="$shaderc" \
+            -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix)" \
+            -DCMAKE_EXE_LINKER_FLAGS="-L$(brew --prefix)/lib" \
+            -DYATAIDON_LIBNFC=${{ secrets.NETWORK_URL != '' && secrets.NETWORK_AUTH_KEY != '' && 'ON' || 'OFF' }} \
+            -DYATAIDON_UPDATE_CHECK=ON \
+            -DYATAIDON_GFX_BACKEND=bgfx \
+            -DNETWORK_URL="${{ secrets.NETWORK_URL }}" \
+            -DNETWORK_AUTH_KEY="${{ secrets.NETWORK_AUTH_KEY }}"
+
+      - name: Build
+        run: |
+          cmake --build build --config Release
+          ccache --show-stats
+          if [ ! -x .shaderc/shaderc ]; then
+            mkdir -p .shaderc && cp .cmake-deps/bgfx-build/cmake/bgfx/shaderc .shaderc/
+          fi
+
+      - name: Prepare release package
+        run: |
+          mkdir -p release/YataiDON-macOS
+          cp build/bin/YataiDON release/YataiDON-macOS/
+          cp -r shader release/YataiDON-macOS/
+          cp -r Songs release/YataiDON-macOS/
+          chmod +x release/YataiDON-macOS/YataiDON
+
+          # Bundle non-system dylib dependencies
+          mkdir -p release/YataiDON-macOS/lib
+          dylibbundler -od -b \
+            -x release/YataiDON-macOS/YataiDON \
+            -d release/YataiDON-macOS/lib \
+            -p @executable_path/lib
+
+          # dylibbundler rewrites every rpath to the same value; dyld aborts on duplicates.
+          for binary in release/YataiDON-macOS/YataiDON release/YataiDON-macOS/lib/*.dylib; do
+            n=$(otool -l "$binary" | grep -c 'path @executable_path/lib/ ' || true)
+            for ((; n > 1; n--)); do
+              install_name_tool -delete_rpath @executable_path/lib/ "$binary"
+            done
+            codesign --force -s - "$binary"
+          done
+
+          if otool -L build/bin/YataiDON | grep -q 'libnfc'; then
+            test -n "$(find release/YataiDON-macOS/lib -name 'libnfc*.dylib' -print -quit)"
+          fi
+
+          # Reject packages that still depend on libraries from the build machine.
+          for binary in release/YataiDON-macOS/YataiDON release/YataiDON-macOS/lib/*.dylib; do
+            dependencies=$(otool -L "$binary")
+            while IFS= read -r dependency; do
+              case "$dependency" in
+                /usr/lib/*|/System/Library/*) ;;
+                @executable_path/lib/*)
+                  test -f "release/YataiDON-macOS/${dependency#@executable_path/}"
+                  ;;
+                *)
+                  echo "Unbundled dependency in $binary: $dependency" >&2
+                  exit 1
+                  ;;
+              esac
+            done < <(awk 'NR > 1 {print $1}' <<< "$dependencies")
+          done
+
+          # Checksums — binary + shader + lib
+          (
+            cd release/YataiDON-macOS
+            shasum -a 256 YataiDON
+            find shader -type f | sort | xargs shasum -a 256
+            [ -d lib ] && find lib -type f | sort | xargs shasum -a 256 || true
+          ) > release/YataiDON-macOS/checksums-macos.sha256
+
+      - name: Upload macOS package
+        uses: actions/upload-artifact@v4
+        with:
+          name: YataiDON-macOS
+          include-hidden-files: true
+          path: release/YataiDON-macOS/
+          if-no-files-found: error

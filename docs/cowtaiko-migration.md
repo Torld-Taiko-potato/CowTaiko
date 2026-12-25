@@ -1,0 +1,62 @@
+# CowTaiko 移行メモ（YataiDONベース）
+
+2026-12-25、CowTaikoの土台をTJAPlayer3ベースからYataiDONベースへ移した。
+ユーザーの明示承認（「ええで。なんならTaikoCow上書きしてくれ」）による。
+
+## 由来とライセンス
+
+- 上流: YataiDON https://github.com/Yonokid/YataiDON （取り込み時点 b3b4d0d0）
+- ライセンス: GNU General Public License v3.0（GPL-3.0）。`LICENSE` を参照。
+- **改変して配布する場合は、GPL-3.0に基づき対応するソースコードの公開が必要。**
+  CowTaikoのリポジトリは現在非公開だが、バイナリ等を配布する前に公開方法を決めること。
+- git履歴はCowTaiko側（origin: Torld-Taiko-potato/CowTaiko）を維持している。
+  上流の追跡用に remote `upstream`（Yonokid/YataiDON）を追加した。
+
+## 引き継いだもの
+
+- `docs/donkatsu-feature-plan.md` … 旧TJAP3版の機能計画（part 14まで）
+- `docs/legacy-tjap3/` … 旧docs（index / skinning / song-list-files / song-ratings-favorites）
+- `cowtaiko/demo-songs.json` … デモ画面の曲指定（旧 Test/DonkatsuBeat/ から）
+- `cowtaiko/unlock.json` … 公式譜面の解禁条件サンプル（旧 Test/CowTaikoOfficial/ から）
+- `cowtaiko-assets/NijiiroTemp/` … ニジイロ風の一時画像。
+  select_bg / select_don / select_katsu はTaikoOne由来の一時利用で、**公開前に全差し替え必須**。
+  その他は没シミュ由来（許可あり）。
+- `cowtaiko-local/Config.ini` … 旧TJAP3版の設定（個人パスを含むためgit管理外）。
+  キー割り当て・モード別パス等の参照用。
+- 置き換え前の退避: `C:\Users\yoshi\source\repos\CowTaiko-backup-before-yataidon-20261225`
+  （docs・Config.ini・demo-songs.json・unlock.json・NijiiroTemp、SHA256SUMS.txt付き）
+
+## 移行計画
+
+YataiDONに既にあるものは、設定・スキンでCowTaiko寄りにする:
+
+- 横／縦の選曲レイアウト切替（色筐体=横、ニジイロ=縦の割り当て）
+- 段位道場（Dan Dojo）
+- 曲検索
+- お気に入り／最近あそんだ曲
+- 譜面分岐、練習モード
+- スキン＋Lua
+
+無いものは新規追加する:
+
+- デモ画面（demo-songs.json指定、無指定なら流さない）
+- プレイヤーエントリー（木札メニュー／ニジイロ風バー）
+- モード切替（創作譜面／ESE／CowTaiko公式、段位も）
+- 公式譜面の解禁・Cowコイン・称号（unlock.json、ローカル保存）
+- 暗号化パック `.cowpack`（メモリ上復号、平文をディスクに書かない）
+- ESE定期同期（取得は本人がESEManager、CowTaikoは同期・整理のみ。
+  本家曲の自動ダウンロード・再配布はしない）
+
+## ビルド環境（2026-12-25確認）
+
+- このPCには MSYS2 / MinGW64 / cmake / ninja / g++ が入っていないため、最小ビルドは未実施。
+- YataiDONのWindowsビルドは MSYS2/MinGW64 が公式案内（MSVCは非対応）。
+  手順: https://github.com/Yonokid/YataiDON/wiki/Building-Windows-MSYS2
+- 導入するなら: MSYS2を入れる（例 `winget install MSYS2.MSYS2`）→
+  上記wikiの手順でMinGW64ツールチェーンと依存を入れる → `build_release.sh` 等でビルド。
+  大きなインストールになるため、導入はユーザーの判断待ち。
+
+## 絶対条件（継続）
+
+- TaikoOneは絶対にpushしない。読み取り専用。
+- pushはユーザーが行う。
