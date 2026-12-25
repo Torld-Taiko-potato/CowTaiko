@@ -348,3 +348,53 @@ Reference: TaikoOne (read-only reference; no code or assets copied).
   delete this temporary set.
 - Not built here (user builds with F5 in VS). Screen check
   pending: entry/demo/select/difficulty image backgrounds.
+
+## Implemented (2026-12-25 night, part 14: dead-sim Nijiiro images)
+- The user relayed permission to copy from the scrapped
+  predecessor simulator at
+  C:\Users\yoshi\Downloads\20261221-0033_66eb1d340602d4ebde6c81e0d8627f37
+  ("these may be copied"). That folder was read-only for us
+  (not modified). Only plain PNG files were copied; encrypted
+  .tbtex (2207 files) and other encrypted/model formats were
+  NOT decrypted or copied. TaikoOne was not touched.
+- Plain PNGs in the dead sim exist only under
+  Lumen\04.Result\Nijiiro\ (77) and
+  Lumen\ExternalSkins\Nijiiro-SimpleStyle\5_Background\ (23);
+  entry/select/difficulty/game lane art is .tbtex-only there,
+  so select_bg/select_don/select_katsu remain from the part 13
+  temporary TaikoOne set (still replace before public release).
+- Copied 21 files into Test\System\NijiiroTemp\ (all SHA256
+  verified against source; entry/game files replaced the
+  part 13 copies with identical dead-sim copies):
+  - 04.Result\Nijiiro\background\bg_sky_clear.png -> entry_bg_sky.png
+  - 04.Result\Nijiiro\background\bg_fuji_clear.png -> entry_bg_fuji.png
+  - 04.Result\Nijiiro\background\bg_header.png -> entry_header.png
+  - 04.Result\Nijiiro\background\bg_cloud_clear_1.png -> entry_cloud.png
+  - 04.Result\Nijiiro\background\footer_1p.png -> entry_footer.png
+  - 04.Result\Nijiiro\background\background_1p.png -> result_bg_1p.png
+  - 04.Result\Nijiiro\background\bg_cloud_clear_0.png -> result_cloud_0.png
+  - 04.Result\Nijiiro\background\bg_cloud_clear_2.png -> result_cloud_2.png
+  - 04.Result\Nijiiro\bottom\chara_0\0.png -> result_chara_0.png
+  - 04.Result\Nijiiro\bottom\chara_0\1.png -> result_chara_1.png (copied, not wired yet)
+  - 04.Result\Nijiiro\crown\crown_clear.png -> result_crown_clear.png (copied, not wired yet)
+  - 04.Result\Nijiiro\crown\crown_fc.png -> result_crown_fc.png (copied, not wired yet)
+  - 04.Result\Nijiiro\crown\crown_dfc.png -> result_crown_dfc.png (copied, not wired yet)
+  - 04.Result\Nijiiro\score\difficulty.png -> result_difficulty.png (copied, not wired yet)
+  - ExternalSkins\...\Down\0\bg_nomal_a_02_00.png -> game_bg_down.png (copied, not wired yet)
+  - ExternalSkins\...\Down\0\bg_nomal_a_02_01.png -> game_bg_down2.png (copied, not wired yet)
+  - ExternalSkins\...\Down\0\bg_fever_a_03_00.png -> game_bg_fever.png (copied, not wired yet)
+  - ExternalSkins\...\Up\0\donbg_a_06_1p_00.png -> game_donbg_1p.png (copied, not wired yet)
+  - ExternalSkins\...\Up\0\donbg_a_06_1p_01.png -> game_donbg_1p_01.png (copied, not wired yet)
+  - ExternalSkins\...\Up\0\donbg_a_06_1p_02.png -> game_donbg_1p_02.png (copied, not wired yet)
+  - ExternalSkins\...\Up\0\donbg_a_06_1p_03.png -> game_donbg_1p_03.png (copied, not wired yet)
+- Wiring: entry/demo background now also draws entry_footer;
+  new CNijiiroTempImages.TryDrawResultBackground (result_bg_1p
+  cover + clouds + header + footer + result_chara_0) is used by
+  the result stage in Nijiiro mode instead of the skin
+  Result_Background/Result_Header textures (lazy CTexture from
+  a 1280x720 bitmap, fallback to skin textures on failure).
+  Color cabinet is unchanged. Game-screen images remain copied
+  but unwired (lane/notes are skin-texture driven).
+- Not built here (user builds with F5 in VS). Screen check
+  pending: Nijiiro entry footer, result background overlap
+  with panels/nameplate.

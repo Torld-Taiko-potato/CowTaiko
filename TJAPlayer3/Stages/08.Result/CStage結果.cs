@@ -1,6 +1,7 @@
 ﻿using System;
 using TJAPlayer3.Common;
 using System.IO;
+using System.Drawing;
 using System.Diagnostics;
 using FDK;
 
@@ -347,10 +348,37 @@ namespace TJAPlayer3
 
 				// 描画
 
-                TJAPlayer3.Tx.Result_Background?.t2D描画(TJAPlayer3.app.Device, 0, 0);
-
-                TJAPlayer3.Tx.Result_Header?.t2D描画(TJAPlayer3.app.Device, 0, 0);
-
+                // Nijiiro: dead-sim result background images
+                // (CNijiiroTempImages); Color keeps skin textures.
+                if (CCabinet.IsNijiiro)
+                {
+                    if (!this.bNijiiroResultBgTried)
+                    {
+                        this.bNijiiroResultBgTried = true;
+                        try
+                        {
+                            using (var bmp = new Bitmap(1280, 720))
+                            using (var g = Graphics.FromImage(bmp))
+                            {
+                                if (CNijiiroTempImages.TryDrawResultBackground(g))
+                                    this.txNijiiroResultBg = new CTexture(TJAPlayer3.app.Device, bmp, TJAPlayer3.TextureFormat);
+                            }
+                        }
+                        catch { this.txNijiiroResultBg = null; }
+                    }
+                    if (this.txNijiiroResultBg != null)
+                        this.txNijiiroResultBg.t2D描画(TJAPlayer3.app.Device, 0, 0);
+                    else
+                    {
+                        TJAPlayer3.Tx.Result_Background?.t2D描画(TJAPlayer3.app.Device, 0, 0);
+                        TJAPlayer3.Tx.Result_Header?.t2D描画(TJAPlayer3.app.Device, 0, 0);
+                    }
+                }
+                else
+                {
+                    TJAPlayer3.Tx.Result_Background?.t2D描画(TJAPlayer3.app.Device, 0, 0);
+                    TJAPlayer3.Tx.Result_Header?.t2D描画(TJAPlayer3.app.Device, 0, 0);
+                }
                 if ( this.actResultImage.On進行描画() == 0 )
 				{
 					this.bアニメが完了 = false;
@@ -459,6 +487,8 @@ namespace TJAPlayer3
 		private int n最後に再生したHHのWAV番号;
 		private int n最後に再生したHHのチャンネル番号;
 		private CSound rResultSound;
+		private CTexture txNijiiroResultBg;
+		private bool bNijiiroResultBgTried;
 		//private CTexture txオプションパネル;
 		//private CTexture tx下部パネル;
 		//private CTexture tx上部パネル;

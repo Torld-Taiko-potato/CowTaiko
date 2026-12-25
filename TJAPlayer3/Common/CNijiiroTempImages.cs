@@ -5,12 +5,12 @@ using System.IO;
 
 namespace TJAPlayer3
 {
-    // TEMPORARY Nijiiro skin images copied from TaikoOne
-    // (Lumen folder, plain PNG files only) with the author's
-    // permission for temporary use, on the understanding that
-    // they will be replaced with original CowTaiko assets later.
-    // See docs/donkatsu-feature-plan.md part 13 for the file
-    // list and provenance. Encrypted .tbtex assets were NOT
+    // Nijiiro skin images copied from the scrapped predecessor
+    // simulator (20261221-0033_66eb1d340602d4ebde6c81e0d8627f37,
+    // Lumen folder, plain PNG files only) with permission relayed
+    // by the user. select_*.png remain from the part 13 temporary
+    // TaikoOne set. See docs/donkatsu-feature-plan.md parts 13-14
+    // for provenance. Encrypted .tbtex assets were NOT
     // decrypted or copied.
     //
     // Images live in <exe dir>\System\NijiiroTemp\. Every draw
@@ -96,6 +96,27 @@ namespace TJAPlayer3
                 new Rectangle(180, 300, 920, 420));
             TryDraw(g, "entry_header.png",
                 new Rectangle(0, 0, 1280, 118));
+            TryDraw(g, "entry_footer.png",
+                new Rectangle(0, 600, 1280, 120));
+            return true;
+        }
+
+        // Nijiiro result background (dead-sim Lumen images).
+        public static bool TryDrawResultBackground(Graphics g)
+        {
+            if (!TryDrawCover(g, "result_bg_1p.png",
+                new Rectangle(0, 0, 1280, 720)))
+                return TryDrawEntryBackground(g);
+            TryDraw(g, "result_cloud_0.png",
+                new Rectangle(60, 90, 420, 110));
+            TryDraw(g, "result_cloud_2.png",
+                new Rectangle(820, 80, 400, 110));
+            TryDraw(g, "entry_header.png",
+                new Rectangle(0, 0, 1280, 118));
+            TryDraw(g, "entry_footer.png",
+                new Rectangle(0, 600, 1280, 120));
+            TryDraw(g, "result_chara_0.png",
+                new Rectangle(30, 470, 360, 151));
             return true;
         }
 
