@@ -628,9 +628,20 @@ std::optional<Screens> StoryScreen::update() {
             const story_data::SaveData& save = story_data::save();
             std::vector<int> unlocked;
             for (const story_data::Node& n : story_data::chapter().nodes) {
-                unlocked.push_back(n.id);
-                if (!save.chapter_cleared && n.id == save.node) {
-                    break;
+                // Visited stages plus the current one. Listing by node
+                // order would also unlock the unchosen branch route
+                // (chapter 2 warehouse / spring) as if it were done.
+                const bool visited =
+                    std::find(save.visited_nodes.begin(), save.visited_nodes.end(), n.id) !=
+                    save.visited_nodes.end();
+                if (save.visited_nodes.empty()) {
+                    unlocked.push_back(n.id);
+                    if (!save.chapter_cleared && n.id == save.node) {
+                        break;
+                    }
+                } else if (visited || n.id == save.node ||
+                           story_data::is_chapter_cleared(n.chapter)) {
+                    unlocked.push_back(n.id);
                 }
             }
             if (!unlocked.empty()) {
@@ -770,7 +781,15 @@ std::optional<Screens> StoryScreen::update() {
         } else if (confirm && node) {
             audio.play_sound("don", VolumePreset::HITSOUND);
             play_se("story_se_decide");
-            request_transition(Pending::Advance, choice == 0 ? node->next_a : node->next_b);
+            const int target = choice == 0 ? node->next_a : node->next_b;
+            if (replaying) {
+                // Revisiting the branch: play the chosen route as a
+                // replay (progress untouched) instead of ignoring it.
+                selected_node = target;
+                request_transition(Pending::EnterNode);
+            } else {
+                request_transition(Pending::Advance, target);
+            }
         }
         break;
     case State::BadEnd:
@@ -868,19 +887,17 @@ void StoryScreen::draw_map() {
         story_data::chapter().find(selected_node != NO_NODE ? selected_node : save.node);
     const int map_chapter = selected_node_ptr ? selected_node_ptr->chapter : save.chapter;
     draw_story_text(story_data::chapter().title_for(map_chapter), 0, 92, 40, Color::WHITE, true);
-    bool past_progress = false;
     for (const story_data::Node& node : story_data::chapter().nodes) {
-        const bool is_progress = node.id == save.node;
         if (node.chapter != map_chapter) {
-            if (is_progress) {
-                past_progress = true;
-            }
             continue;
         }
         const float x = node.map_x * 1280.0f - 36;
         const float y = node.map_y * 720.0f - 36;
         const bool current = node.id == (selected_node != NO_NODE ? selected_node : save.node);
-        const bool done = (!past_progress && !is_progress) || save.chapter_cleared;
+        const bool done =
+            std::find(save.visited_nodes.begin(), save.visited_nodes.end(), node.id) !=
+                save.visited_nodes.end() ||
+            story_data::is_chapter_cleared(node.chapter);
         std::string icon = "story/node_talk";
         switch (node.type) {
         case story_data::NodeType::Battle: icon = "story/node_battle"; break;
@@ -902,9 +919,6 @@ void StoryScreen::draw_map() {
             const float panel_y = y > 520.0f ? y - 128.0f : y + 84.0f;
             draw_panel(panel_x, panel_y, 340, 46, Color(0, 0, 0, 170));
             draw_story_text(node.title, panel_x + 18, panel_y + 8, 24, Color::WHITE);
-        }
-        if (is_progress) {
-            past_progress = true;
         }
     }
     if (!message.empty() && message.rfind("WIN:", 0) != 0) {
