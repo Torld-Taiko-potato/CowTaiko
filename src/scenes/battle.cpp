@@ -509,9 +509,12 @@ void BattleGameScreen::draw() {
     draw_players();
     draw_battle_hud();
     overlay->draw_front(ms);
-    // hide_gauge leaves the hit notes' arcs to the screen
+    // hide_gauge leaves the hit notes' arcs to the screen; players
+    // showing their gauge already drew their arcs in draw_overlays.
     for (auto& player : players) {
-        player->draw_arcs();
+        if (player->hide_gauge) {
+            player->draw_arcs();
+        }
     }
     draw_overlay(!end_roll);
 }

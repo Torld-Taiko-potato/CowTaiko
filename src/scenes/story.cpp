@@ -1751,6 +1751,11 @@ void StoryGameScreen::on_screen_start() {
     // the song does not start before the fade (user report).
     clock.pause(get_current_ms());
     clock_held = true;
+    // Show the soul (norma) gauge in story battles (user request);
+    // enso_battle hides it, story does not.
+    if (!players.empty()) {
+        players[0]->hide_gauge = false;
+    }
     tex.load_folders("story", {"story"}); // Moko / story enemy for the overlay
     load_story_sounds();
     if (!end_roll()) {
