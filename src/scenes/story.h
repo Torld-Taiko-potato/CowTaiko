@@ -61,7 +61,7 @@ private:
     void draw_bad_end();
     void draw_cleared();
     void draw_hud();
-    void draw_hero(float x, float y, float scale_mul, AnimIndex anim);
+    void draw_hero(float x, float y, float scale_mul, AnimIndex anim, bool mirror = false);
 
 public:
     StoryScreen() : Screen("story") {}

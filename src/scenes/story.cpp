@@ -477,7 +477,7 @@ std::optional<Screens> StoryScreen::update() {
     return std::nullopt;
 }
 
-void StoryScreen::draw_hero(float x, float y, float scale_mul, AnimIndex anim) {
+void StoryScreen::draw_hero(float x, float y, float scale_mul, AnimIndex anim, bool mirror) {
     if (!hero) {
         return;
     }
@@ -485,6 +485,7 @@ void StoryScreen::draw_hero(float x, float y, float scale_mul, AnimIndex anim) {
         hero_anim = anim;
         hero->set_anim(anim);
     }
+    hero->set_mirror(mirror);
     const float s = scale();
     hero->draw(x * s, y * s, scale_mul);
 }
@@ -533,8 +534,8 @@ void StoryScreen::draw_map() {
         if (current) {
             draw_ground_shadow(x + 12, y + 24, 110);
             draw_ground_shadow(x + 118, y + 24, 120);
-            draw_image("story/calf", x - 48, y - 128, 120, 150);
-            draw_hero(x + 118, y - 16, 0.55f, AnimIndex::DON_NORMAL);
+            draw_image("story/calf", x - 40, y - 112, 104, 130);
+            draw_hero(x + 118, y - 16, 0.62f, AnimIndex::DON_NORMAL);
             const float panel_x = std::clamp(x - 130.0f, 16.0f, 920.0f);
             draw_panel(panel_x, y + 78, 340, 46, Color(0, 0, 0, 170));
             draw_story_text(node.title, panel_x + 18, y + 86, 24, Color::WHITE);
@@ -576,18 +577,18 @@ void StoryScreen::draw_dialogue() {
         portrait = "story/enemy_cow";
     }
     if (line.speaker == "player") {
-        draw_ground_shadow(260, 478, 240);
-        draw_hero(260, 492, 0.95f, AnimIndex::DON_NORMAL);
+        draw_ground_shadow(300, 478, 260);
+        draw_hero(300, 492, 1.3f, AnimIndex::DON_NORMAL);
     } else {
         if (line.speaker != "黒い影" && line.speaker != "ナレーション") {
-            draw_ground_shadow(260, 478, 260);
-            draw_image(portrait, 80, 58, 360, 450);
+            draw_ground_shadow(254, 478, 210);
+            draw_image(portrait, 110, 148, 288, 360);
         }
-        draw_ground_shadow(1080, 478, 230);
-        draw_hero(1080, 492, 0.9f,
+        draw_ground_shadow(1030, 478, 260);
+        draw_hero(1030, 492, 1.3f,
                   win_dialogue ? AnimIndex::DON_RESULT_CLEAR_LOOP
                   : line.speaker == "黒い影" ? AnimIndex::DON_MISS_NORMAL
-                                              : AnimIndex::DON_NORM_LOOP);
+                                              : AnimIndex::DON_NORM_LOOP, true);
     }
     if (line.speaker == "黒い影") {
         draw_panel(430, 180, 420, 360, Color(10, 10, 18, 235));
@@ -604,8 +605,8 @@ void StoryScreen::draw_dialogue() {
 void StoryScreen::draw_shop() {
     draw_image("story/map_bg", 0, 0, 1280, 720);
     draw_story_text("モー用品店", 0, 100, 44, Color::WHITE, true);
-    draw_image("story/chief_cow", 70, 220, 300, 375);
-    draw_hero(1180, 360, 0.9f, AnimIndex::DON_GENERAL1P_ITEM_LOOP);
+    draw_image("story/chief_cow", 90, 235, 268, 335);
+    draw_hero(1140, 380, 1.15f, AnimIndex::DON_GENERAL1P_ITEM_LOOP, true);
     for (int i = 0; i <= SHOP_COUNT; ++i) {
         const float y = 190.0f + i * 74.0f;
         const bool selected = i == shop_index;
