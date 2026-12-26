@@ -1,3 +1,4 @@
+#include "../../../libs/cowpack.h"
 #include "../../../libs/file/filesystem.h"
 #include "../../../libs/file/scores.h"
 #include "navigation_load.h"
@@ -83,6 +84,12 @@ FolderSummary scan_folder(const fs::path& path, const std::string& player_1_id, 
             tja_count++;
             update_crown(file, player_1_id, crown, disqualified_p1);
             update_crown(file, player_2_id, crown_p2, disqualified_p2);
+        } else if (cowpack::is_pack_file(file)) {
+            for (const fs::path& chart : cowpack::chart_paths_in_pack(file)) {
+                tja_count++;
+                update_crown(chart, player_1_id, crown, disqualified_p1);
+                update_crown(chart, player_2_id, crown_p2, disqualified_p2);
+            }
         }
     };
 

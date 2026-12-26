@@ -501,7 +501,11 @@ LoadRequest Navigator::make_load_request(LoadRequest::Kind kind, const fs::path&
     request.score_revision = score_revision;
     request.search = current_search;
     request.hide_dan = hide_dan;
-    request.dan_paths = global_data.config ? cowtaiko::active_dan_paths(*global_data.config) : std::vector<fs::path>{};
+    request.dan_paths = (global_data.config &&
+                         cowtaiko::current_mode(*global_data.config) != CowTaikoMode::Ese)
+                            ? cowtaiko::active_dan_paths(*global_data.config)
+                            : std::vector<fs::path>{}; // ESE has no dan dojo
+    request.excluded_paths = global_data.config ? cowtaiko::all_dan_paths(*global_data.config) : std::vector<fs::path>{};
     request.hide_collections = hide_collections;
     request.waiwai = waiwai;
     request.waiwai_box = !tex.options[SCO::DISABLE_WAIWAI];

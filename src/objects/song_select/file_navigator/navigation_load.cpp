@@ -10,6 +10,8 @@
 #include <type_traits>
 #include <utility>
 
+#include "../../../libs/cowpack.h"
+#include "../../../libs/cowtaiko_mode.h"
 #include "../../../libs/encoding.h"
 #include "../../../libs/file/filesystem.h"
 #include "../../../libs/file/scores.h"
@@ -100,6 +102,7 @@ class NavigationLoad {
     std::string current_search;
     bool hide_dan;
     std::vector<fs::path> dan_paths;
+    std::vector<fs::path> excluded_paths;
     bool hide_collections;
     bool waiwai;
     bool waiwai_box;
@@ -182,6 +185,17 @@ class NavigationLoad {
         }
         return {};
     }
+    // CowTaiko: a song belongs in this listing only inside the active mode's
+    // roots and outside every dan folder (dan songs play from the dojo only).
+    // The library index spans all modes, so search/collections filter here.
+    bool excluded(const fs::path& path) const {
+        return std::ranges::any_of(excluded_paths,
+                                   [&](const fs::path& root) { return cowtaiko::path_within(path, root); });
+    }
+    bool visible_song(const fs::path& path) const {
+        return !excluded(path) &&
+               std::ranges::any_of(root_paths, [&](const fs::path& root) { return cowtaiko::path_within(path, root); });
+    }
     void load_collection_new(const fs::path& path, const BoxDef& box_def);
     void load_collection_difficulty(const fs::path& path, const BoxDef& box_def, int course, int level, int order = 1);
     void load_from_song_list(const fs::path& path, const fs::path& list_folder, const BoxDef& box_def,
@@ -215,7 +229,7 @@ public:
     NavigationLoad(const LoadRequest& request, const std::stop_token& stop, std::function<void(PreparedEntry)> emit)
         : index(request.index), request(request), emit(std::move(emit)), cancellation_token(stop),
           cancellation(stop, [this] { abort_loading = true; }), root_paths(request.roots), language(request.language),
-          player_1(request.player_1), current_search(request.search), hide_dan(request.hide_dan), dan_paths(request.dan_paths),
+          player_1(request.player_1), current_search(request.search), hide_dan(request.hide_dan), dan_paths(request.dan_paths), excluded_paths(request.excluded_paths),
           hide_collections(request.hide_collections), waiwai(request.waiwai), waiwai_box(request.waiwai_box),
           is_2p(request.is_2p), ai_assigned(request.ai_assigned), online_shared(request.online_shared),
           reloading_roots(request.kind == LoadRequest::Kind::ROOTS), inline_back_def(request.back_def),
@@ -358,6 +372,10 @@ void NavigationLoad::parse_song_list(const fs::path& path, const BoxDef& box_def
             spdlog::warn("No song found for: {} | {}", entry.title, entry.subtitle);
             continue;
         }
+        if (!visible_song(final_path)) {
+            out_entries.push_back(entry);
+            continue;
+        }
 
         SongParser parser = take_parser(preparsed, final_path);
         const auto& titles = parser.metadata.title;
@@ -469,8 +487,15 @@ void NavigationLoad::load_current_directory_async(const fs::path& path) {
             if (abort_loading) {
                 break;
             }
+            if (excluded(entry.path())) {
+                continue;
+            }
             if (!fs::is_directory(entry.path()) && is_song_file(entry.path())) {
                 song_paths.push_back(entry.path());
+            } else if (!fs::is_directory(entry.path()) && cowpack::is_pack_file(entry.path())) {
+                for (fs::path& chart : cowpack::chart_paths_in_pack(entry.path())) {
+                    song_paths.push_back(std::move(chart));
+                }
             }
         }
     } catch (const fs::filesystem_error&) { /* main loop reports errors */
@@ -483,6 +508,9 @@ void NavigationLoad::load_current_directory_async(const fs::path& path) {
                 break;
             }
             const fs::path& curr_path = entry.path();
+            if (excluded(curr_path)) {
+                continue;
+            }
             try {
                 if (!fs::is_directory(curr_path)) {
                     if (is_song_list_file(curr_path)) {
@@ -496,6 +524,10 @@ void NavigationLoad::load_current_directory_async(const fs::path& path) {
                     }
                     if (is_song_file(curr_path)) {
                         enqueue_box(make_song_box(curr_path, box_def, take_parser(preparsed, curr_path)));
+                    } else if (cowpack::is_pack_file(curr_path)) {
+                        for (const fs::path& chart : cowpack::chart_paths_in_pack(curr_path)) {
+                            enqueue_box(make_song_box(chart, box_def, take_parser(preparsed, chart)));
+                        }
                     }
                     continue;
                 }
@@ -568,13 +600,21 @@ void NavigationLoad::load_current_directory_async(const fs::path& path) {
                             break;
                         }
                         try {
-                            if (fs::is_directory(it->path()) && navigation_scan::is_osu_song_folder(it->path())) {
+                            if (excluded(it->path())) {
+                                if (fs::is_directory(it->path())) {
+                                    it.disable_recursion_pending();
+                                }
+                            } else if (fs::is_directory(it->path()) && navigation_scan::is_osu_song_folder(it->path())) {
                                 it.disable_recursion_pending();
                                 BoxDef osu_box_def = box_def;
                                 osu_box_def.name = it->path().filename().string();
                                 enqueue_box(std::make_unique<PreparedFolder>(it->path(), osu_box_def));
                             } else if (is_song_file(it->path())) {
                                 enqueue_box(make_song_box(it->path(), box_def, SongParser(it->path())));
+                            } else if (cowpack::is_pack_file(it->path())) {
+                                for (const fs::path& chart : cowpack::chart_paths_in_pack(it->path())) {
+                                    enqueue_box(make_song_box(chart, box_def, SongParser(chart)));
+                                }
                             }
                         } catch (const std::exception& inner) {
                             spdlog::warn("Skipping song: {}", inner.what());
@@ -609,7 +649,7 @@ std::vector<fs::path> NavigationLoad::find_new_songs(const fs::path& path) const
             if (abort_loading) {
                 return hits;
             }
-            if (collection_sibling(song_path, path).empty()) {
+            if (!visible_song(song_path) || collection_sibling(song_path, path).empty()) {
                 continue;
             }
             std::error_code ec;
@@ -673,6 +713,9 @@ void NavigationLoad::load_collection_difficulty(const fs::path& path, const BoxD
     for (const auto& song_path : index->filter_difficulty(course, level, &abort_loading)) {
         if (abort_loading) {
             break;
+        }
+        if (!visible_song(song_path)) {
+            continue;
         }
 
         fs::path sibling;
@@ -760,6 +803,10 @@ std::optional<std::set<fs::path>> surrounding_songs(const fs::path& path, const 
             }
         } else if (entry.extension() == ".tja" || entry.extension() == ".osu") {
             songs.insert(entry);
+        } else if (cowpack::is_pack_file(entry)) {
+            for (fs::path& chart : cowpack::chart_paths_in_pack(entry)) {
+                songs.insert(std::move(chart));
+            }
         }
     }
     return songs;
@@ -783,7 +830,7 @@ void NavigationLoad::load_from_song_list(const fs::path& path, const fs::path& l
                 song_path = *by_title;
             }
         }
-        if (song_path.empty() || (scope && !scope->contains(song_path))) {
+        if (song_path.empty() || !visible_song(song_path) || (scope && !scope->contains(song_path))) {
             continue;
         }
         if (songs_added > 0 && songs_added % 10 == 0) {
@@ -808,6 +855,7 @@ void NavigationLoad::load_collection_recommended(const fs::path& path, const Box
     auto scope = surrounding_songs(path);
     auto all_songs =
         scope ? std::vector<fs::path>(scope->begin(), scope->end()) : index->songs_by_title(&abort_loading);
+    std::erase_if(all_songs, [&](const fs::path& song_path) { return !visible_song(song_path); });
 
     std::mt19937 rng(std::random_device{}());
     std::shuffle(all_songs.begin(), all_songs.end(), rng);
@@ -833,6 +881,7 @@ void NavigationLoad::load_collection_ai_assigned(const fs::path& path, const Box
         return;
     }
     auto charts = index->filter_difficulty(static_cast<int>(Difficulty::ONI), 10, &abort_loading);
+    std::erase_if(charts, [&](const fs::path& song_path) { return !visible_song(song_path); });
     std::mt19937 rng(std::random_device{}());
     std::ranges::shuffle(charts, rng);
     charts.resize(std::min<size_t>(charts.size(), 10));
@@ -874,6 +923,7 @@ void NavigationLoad::load_collection_online_shared(const fs::path& path, const B
 
 void NavigationLoad::load_collection_search(const fs::path& path, const BoxDef& box_def) {
     auto hits = index->search(current_search, &abort_loading);
+    std::erase_if(hits, [&](const fs::path& song_path) { return !visible_song(song_path); });
     auto preparsed = parse_songs_parallel(hits, cancellation_token);
 
     int songs_added = 0;
@@ -903,6 +953,7 @@ void NavigationLoad::load_collection_play_count(const fs::path& path, const BoxD
         }
     }
     std::vector<std::pair<fs::path, int>> hits(plays.begin(), plays.end());
+    std::erase_if(hits, [&](const auto& hit) { return !visible_song(hit.first); });
     std::ranges::sort(hits, [](const auto& a, const auto& b) {
         return a.second != b.second ? a.second > b.second : a.first < b.first;
     });
@@ -946,6 +997,9 @@ void NavigationLoad::scan_song_tree(const fs::path& path, std::vector<fs::path>&
                 return;
             }
             const fs::directory_entry& e = *it;
+            if (excluded(e.path())) {
+                continue;
+            }
             std::error_code tec;
             if (e.is_directory(tec)) {
                 subdirs.push_back(e.path());
@@ -960,6 +1014,10 @@ void NavigationLoad::scan_song_tree(const fs::path& path, std::vector<fs::path>&
             }
             if (ext == ".tja" || ext == ".osu") {
                 here.push_back(e.path());
+            } else if (cowpack::is_pack_file(e.path())) {
+                for (fs::path& chart : cowpack::chart_paths_in_pack(e.path())) {
+                    here.push_back(std::move(chart));
+                }
             }
         }
         ec.clear();
@@ -980,6 +1038,9 @@ void NavigationLoad::scan_song_tree(const fs::path& path, std::vector<fs::path>&
             break;
         }
         const fs::directory_entry& e = *it;
+        if (excluded(e.path())) {
+            continue;
+        }
         std::error_code tec;
         if (e.is_directory(tec)) {
             std::string key = e.path().string();
@@ -989,6 +1050,10 @@ void NavigationLoad::scan_song_tree(const fs::path& path, std::vector<fs::path>&
             auto ext = e.path().extension();
             if (ext == ".tja" || ext == ".osu") {
                 song_paths.push_back(e.path());
+            } else if (cowpack::is_pack_file(e.path())) {
+                for (fs::path& chart : cowpack::chart_paths_in_pack(e.path())) {
+                    song_paths.push_back(std::move(chart));
+                }
             }
         }
     }
@@ -1110,6 +1175,9 @@ void NavigationLoad::load_songs_inline_async(const fs::path& path, const BoxDef&
                 break;
             }
             const fs::path& curr_path = entry.path();
+            if (excluded(curr_path)) {
+                continue;
+            }
             try {
                 std::error_code tec;
                 if (!entry.is_directory(tec)) {
@@ -1119,6 +1187,10 @@ void NavigationLoad::load_songs_inline_async(const fs::path& path, const BoxDef&
                     }
                     if (is_song_file(curr_path)) {
                         enqueue_inline_box(make_song_box(curr_path, box_def, take_parser(preparsed, curr_path)));
+                    } else if (cowpack::is_pack_file(curr_path)) {
+                        for (const fs::path& chart : cowpack::chart_paths_in_pack(curr_path)) {
+                            enqueue_inline_box(make_song_box(chart, box_def, take_parser(preparsed, chart)));
+                        }
                     }
                     continue;
                 }

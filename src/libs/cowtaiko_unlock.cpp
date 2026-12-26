@@ -1,3 +1,4 @@
+#include "cowpack.h"
 #include "cowtaiko_unlock.h"
 
 #include <algorithm>
@@ -393,6 +394,21 @@ namespace cowtaiko {
         }
         add(normalized.filename().generic_string());
         add(normalized.parent_path().filename().generic_string());
+        // .cowpack charts: also match on the entry inside the pack
+        // ("song folder/song.tja"), its folder, and the pack file name, so
+        // unlock.json can name a packed chart the same ways as a loose one.
+        if (const auto virtual_path = cowpack::parse_virtual_path(song_path)) {
+            add(virtual_path->entry);
+            const size_t slash = virtual_path->entry.rfind('/');
+            if (slash != std::string::npos) {
+                add(virtual_path->entry.substr(0, slash));
+                const size_t parent_slash = virtual_path->entry.rfind('/', slash - 1);
+                add(virtual_path->entry.substr(parent_slash == std::string::npos ? 0 : parent_slash + 1,
+                                               slash - (parent_slash == std::string::npos ? 0 : parent_slash + 1)));
+            }
+            add(virtual_path->pack.filename().generic_string());
+            add(virtual_path->pack.stem().generic_string());
+        }
         add(title);
         return keys;
     }

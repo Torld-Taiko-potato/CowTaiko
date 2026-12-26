@@ -113,7 +113,7 @@ struct music {
     float* resample_buffer = nullptr; // Buffer for resampled audio
 
     std::string file_path; // Path to the audio file
-    std::shared_ptr<std::vector<uint8_t>> memory_buffer;
+    std::shared_ptr<const std::vector<uint8_t>> memory_buffer;
     VirtualFile vio_cursor;
 
     float* pcm_data = nullptr; // Android FFmpeg fallback: fully decoded PCM

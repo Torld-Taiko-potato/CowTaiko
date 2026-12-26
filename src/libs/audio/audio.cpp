@@ -4,6 +4,7 @@
 #include "../../platform/platform_windows.h"
 #include "../asset_cache.h"
 #include "../atomic_ref_compat.h"
+#include "../cowpack.h"
 #include "../profiler.h"
 #include "loudness.h"
 #include "spdlog/spdlog.h"
@@ -40,27 +41,90 @@ extern "C" {
 #include <libswresample/swresample.h>
 }
 
-// Decode any audio file to float32 interleaved via FFmpeg.
+// Decode any audio file to float32 interleaved via FFmpeg. With `memory`
+// set, the encoded bytes are decoded from RAM instead of opening `path`
+// (.cowpack audio is decrypted in memory only and never written to disk).
 // Returns false on failure; on success fills frames/sample_rate/channels/data (caller frees).
 static bool ffmpeg_decode_float(const char* path, float** out_data, sf_count_t* out_frames, unsigned int* out_rate,
                                 unsigned int* out_channels, unsigned int requested_rate = 0,
-                                const std::atomic<bool>* cancelled = nullptr) {
+                                const std::atomic<bool>* cancelled = nullptr,
+                                const std::shared_ptr<const std::vector<uint8_t>>* memory = nullptr) {
     AVFormatContext* fmt = nullptr;
-    if (cancelled) {
+    if (cancelled || memory) {
         fmt = avformat_alloc_context();
         if (!fmt) {
             return false;
         }
-        fmt->interrupt_callback.callback = [](void* flag) -> int {
-            return static_cast<const std::atomic<bool>*>(flag)->load(std::memory_order_relaxed) ? 1 : 0;
-        };
-        fmt->interrupt_callback.opaque = const_cast<std::atomic<bool>*>(cancelled);
+        if (cancelled) {
+            fmt->interrupt_callback.callback = [](void* flag) -> int {
+                return static_cast<const std::atomic<bool>*>(flag)->load(std::memory_order_relaxed) ? 1 : 0;
+            };
+            fmt->interrupt_callback.opaque = const_cast<std::atomic<bool>*>(cancelled);
+        }
     }
-    if (avformat_open_input(&fmt, path, nullptr, nullptr) < 0) {
+    struct MemoryReader {
+        const std::vector<uint8_t>* bytes;
+        int64_t pos = 0;
+    };
+    MemoryReader reader{memory ? memory->get() : nullptr, 0};
+    AVIOContext* avio = nullptr;
+    if (memory) {
+        constexpr int kAvioBufferSize = 32768;
+        auto* avio_buffer = static_cast<unsigned char*>(av_malloc(kAvioBufferSize));
+        avio = avio_alloc_context(
+            avio_buffer, kAvioBufferSize, 0, &reader,
+            [](void* opaque, uint8_t* buf, int buf_size) -> int {
+                auto* r = static_cast<MemoryReader*>(opaque);
+                const int64_t remaining = static_cast<int64_t>(r->bytes->size()) - r->pos;
+                if (remaining <= 0) {
+                    return AVERROR_EOF;
+                }
+                const int count = static_cast<int>(std::min<int64_t>(buf_size, remaining));
+                std::memcpy(buf, r->bytes->data() + r->pos, static_cast<size_t>(count));
+                r->pos += count;
+                return count;
+            },
+            nullptr,
+            [](void* opaque, int64_t offset, int whence) -> int64_t {
+                auto* r = static_cast<MemoryReader*>(opaque);
+                if ((whence & AVSEEK_SIZE) != 0) {
+                    return static_cast<int64_t>(r->bytes->size());
+                }
+                int64_t target = offset;
+                if ((whence & SEEK_CUR) != 0) {
+                    target += r->pos;
+                } else if ((whence & SEEK_END) != 0) {
+                    target += static_cast<int64_t>(r->bytes->size());
+                }
+                if (target < 0) {
+                    return -1;
+                }
+                r->pos = std::min<int64_t>(target, static_cast<int64_t>(r->bytes->size()));
+                return r->pos;
+            });
+        if (!avio) {
+            av_free(avio_buffer);
+            avformat_free_context(fmt);
+            return false;
+        }
+        fmt->pb = avio;
+    }
+    auto close_fmt = [&] {
+        avformat_close_input(&fmt);
+        if (avio) {
+            av_freep(&avio->buffer);
+            avio_context_free(&avio);
+        }
+    };
+    if (avformat_open_input(&fmt, memory ? nullptr : path, nullptr, nullptr) < 0) {
+        if (avio) {
+            av_freep(&avio->buffer);
+            avio_context_free(&avio);
+        }
         return false;
     }
     if (avformat_find_stream_info(fmt, nullptr) < 0) {
-        avformat_close_input(&fmt);
+        close_fmt();
         return false;
     }
     int audio_idx = -1;
@@ -71,25 +135,25 @@ static bool ffmpeg_decode_float(const char* path, float** out_data, sf_count_t* 
         }
     }
     if (audio_idx < 0) {
-        avformat_close_input(&fmt);
+        close_fmt();
         return false;
     }
 
     auto* par = fmt->streams[audio_idx]->codecpar;
     const AVCodec* codec = avcodec_find_decoder(par->codec_id);
     if (!codec) {
-        avformat_close_input(&fmt);
+        close_fmt();
         return false;
     }
     AVCodecContext* dec = avcodec_alloc_context3(codec);
     if (avcodec_parameters_to_context(dec, par) < 0) {
         avcodec_free_context(&dec);
-        avformat_close_input(&fmt);
+        close_fmt();
         return false;
     }
     if (avcodec_open2(dec, codec, nullptr) < 0) {
         avcodec_free_context(&dec);
-        avformat_close_input(&fmt);
+        close_fmt();
         return false;
     }
 
@@ -106,13 +170,13 @@ static bool ffmpeg_decode_float(const char* path, float** out_data, sf_count_t* 
         !swr) {
         swr_free(&swr);
         avcodec_free_context(&dec);
-        avformat_close_input(&fmt);
+        close_fmt();
         return false;
     }
     if (swr_init(swr) < 0) {
         swr_free(&swr);
         avcodec_free_context(&dec);
-        avformat_close_input(&fmt);
+        close_fmt();
         return false;
     }
 
@@ -131,7 +195,7 @@ static bool ffmpeg_decode_float(const char* path, float** out_data, sf_count_t* 
         av_frame_free(&frm);
         swr_free(&swr);
         avcodec_free_context(&dec);
-        avformat_close_input(&fmt);
+        close_fmt();
         return false;
     }
 
@@ -195,7 +259,7 @@ static bool ffmpeg_decode_float(const char* path, float** out_data, sf_count_t* 
 
     if (pcm.empty() || (cancelled && cancelled->load(std::memory_order_relaxed))) {
         avcodec_free_context(&dec);
-        avformat_close_input(&fmt);
+        close_fmt();
         return false;
     }
 
@@ -206,7 +270,7 @@ static bool ffmpeg_decode_float(const char* path, float** out_data, sf_count_t* 
     std::ranges::copy(pcm, *out_data);
 
     avcodec_free_context(&dec);
-    avformat_close_input(&fmt);
+    close_fmt();
     return true;
 }
 #endif // Android/iOS FFmpeg audio fallback
@@ -257,6 +321,25 @@ static sf_count_t vf_write(const void*, sf_count_t, void*) {
 
 static sf_count_t vf_tell(void* user_data) {
     return static_cast<VirtualFile*>(user_data)->pos;
+}
+
+// Decrypted .cowpack audio bytes for a virtual path, or null for a real file.
+// Memory only: pack plaintext is never written to disk.
+static std::shared_ptr<const std::vector<uint8_t>> cowpack_audio_bytes(const fs::path& path) {
+    if (cowpack::is_virtual_path(path)) {
+        return cowpack::read_entry(path);
+    }
+    return nullptr;
+}
+
+static SF_VIRTUAL_IO make_virtual_io() {
+    SF_VIRTUAL_IO vio{};
+    vio.get_filelen = vf_get_filelen;
+    vio.seek = vf_seek;
+    vio.read = vf_read;
+    vio.write = vf_write;
+    vio.tell = vf_tell;
+    return vio;
 }
 
 static void unload_music_stream_from_map(std::unordered_map<std::string, music>& music_streams,
@@ -1090,6 +1173,9 @@ void AudioEngine::store_sound(const std::string& name, const sound& snd) {
 }
 
 void AudioEngine::queue_song_loudness(const fs::path& file_path, bool priority) {
+    if (cowpack::is_virtual_path(file_path)) {
+        return; // .cowpack audio has no file to scan; fallback gain applies
+    }
     if (loudness_scanner) {
         loudness_scanner->enqueue(file_path, priority);
     }
@@ -1107,6 +1193,9 @@ float AudioEngine::loaded_sound_gain(const fs::path& file_path, const std::strin
 }
 
 float AudioEngine::loaded_song_gain(const fs::path& file_path) {
+    if (cowpack::is_virtual_path(file_path)) {
+        return song_loudness::fallback_gain();
+    }
     return loudness_scanner ? loudness_scanner->gain_for(file_path) : song_loudness::fallback_gain();
 }
 
@@ -1159,11 +1248,19 @@ std::string AudioEngine::load_sound_file(const fs::path& file_path, const std::s
         std::memset(&file_info, 0, sizeof(SF_INFO));
 
         SNDFILE* file = nullptr;
+        const auto pack_bytes = cowpack_audio_bytes(file_path);
+        VirtualFile pack_cursor{pack_bytes, 0};
+        if (pack_bytes) {
+            SF_VIRTUAL_IO vio = make_virtual_io();
+            file = sf_open_virtual(&vio, SFM_READ, &file_info, &pack_cursor);
+        }
 #ifdef _WIN32
-        file = sf_wchar_open(file_path.wstring().c_str(), SFM_READ, &file_info);
+        if (!file && !pack_bytes) {
+            file = sf_wchar_open(file_path.wstring().c_str(), SFM_READ, &file_info);
+        }
 #endif
 
-        if (!file) {
+        if (!file && !pack_bytes) {
             std::string path_str = path_to_string(file_path);
 #ifdef YATAIDON_SNDFILE_PCM_ONLY
             const auto ext = file_path.extension().string();
@@ -1179,7 +1276,8 @@ std::string AudioEngine::load_sound_file(const fs::path& file_path, const std::s
             unsigned int ff_rate = 0, ff_ch = 0;
             std::string path_str2 = path_to_string(file_path);
             if (!ffmpeg_decode_float(path_str2.c_str(), &ff_data, &ff_frames, &ff_rate, &ff_ch,
-                                     static_cast<unsigned int>(target_sample_rate))) {
+                                     static_cast<unsigned int>(target_sample_rate), nullptr,
+                                     pack_bytes ? &pack_bytes : nullptr)) {
                 spdlog::error("Failed to open sound file: {} - {} (ffmpeg fallback also failed)", file_path.string(),
                               sf_strerror(nullptr));
                 return "";
@@ -1304,8 +1402,7 @@ std::string AudioEngine::load_sound(const fs::path& file_path, const std::string
         return loaded;
     }
     const fs::path intro = loop_intro_path(file_path);
-    std::error_code ec;
-    if (!fs::exists(intro, ec)) {
+    if (!cowpack::path_exists(intro)) {
         return loaded;
     }
     const std::string intro_name = name + "_start";
@@ -1807,8 +1904,10 @@ bool AudioEngine::prepare_music_pcm(const fs::path& file_path, PreparedPCM& out,
     float* data = nullptr;
     sf_count_t frames = 0;
     unsigned rate = 0, channels = 0;
+    const auto pack_bytes = cowpack_audio_bytes(file_path);
     if (!ffmpeg_decode_float(path_to_string(file_path).c_str(), &data, &frames, &rate, &channels,
-                             static_cast<unsigned int>(target_sample_rate), &cancelled)) {
+                             static_cast<unsigned int>(target_sample_rate), &cancelled,
+                             pack_bytes ? &pack_bytes : nullptr)) {
         return false;
     }
     out.data.reset(data);
@@ -1855,6 +1954,70 @@ std::string AudioEngine::load_music_stream(const fs::path& file_path, const std:
             return load_music_stream_prepared(std::move(pcm), name);
         }
 #endif
+
+        // .cowpack preview audio: stream the decrypted bytes from memory.
+        // The entry is built inside the map first so vio_cursor keeps a
+        // stable address for sf_open_virtual (same as load_music_stream_memory).
+        if (const auto pack_bytes = cowpack_audio_bytes(file_path)) {
+            SF_INFO pack_info;
+            std::memset(&pack_info, 0, sizeof(SF_INFO));
+            {
+                std::unique_lock<std::shared_mutex> guard(rw_lock);
+                unload_music_stream_from_map(music_streams, name);
+                music& stored = music_streams[name];
+                stored.memory_buffer = pack_bytes;
+                stored.vio_cursor = VirtualFile{stored.memory_buffer, 0};
+                stored.file_path = file_path.string();
+                stored.normalization_gain = name == "preview" ? loaded_song_gain(file_path) : 1.0f;
+                stored.buffer_size = 4096;
+                SF_VIRTUAL_IO vio = make_virtual_io();
+                stored.file_handle = sf_open_virtual(&vio, SFM_READ, &pack_info, &stored.vio_cursor);
+                if (stored.file_handle) {
+                    stored.file_info = pack_info;
+                    stored.stream_buffer = new float[stored.buffer_size * pack_info.channels];
+                    if (pack_info.samplerate != target_sample_rate) {
+                        int error;
+                        stored.resampler = src_new(SRC_SINC_FASTEST, pack_info.channels, &error);
+                        if (!stored.resampler) {
+                            spdlog::error("Failed to create resampler for pack stream {}: {}", name,
+                                          src_strerror(error));
+                            sf_close(stored.file_handle);
+                            delete[] stored.stream_buffer;
+                            music_streams.erase(name);
+                            return "";
+                        }
+                        const double ratio = target_sample_rate / pack_info.samplerate;
+                        const auto resample_size =
+                            static_cast<unsigned int>(stored.buffer_size * ratio) + 256;
+                        stored.resample_buffer = new float[resample_size * pack_info.channels];
+                    }
+                } else {
+                    music_streams.erase(name);
+                }
+            }
+            if (is_music_stream_valid(name)) {
+                spdlog::debug("Loaded music stream (cowpack): {} ({} frames, {} Hz, {} channels)", name,
+                              pack_info.frames, pack_info.samplerate, pack_info.channels);
+                return name;
+            }
+#ifndef __EMSCRIPTEN__ // libsndfile could not read it; FFmpeg from memory
+            float* ff_data = nullptr;
+            sf_count_t ff_frames = 0;
+            unsigned int ff_rate = 0, ff_ch = 0;
+            if (ffmpeg_decode_float(file_path.string().c_str(), &ff_data, &ff_frames, &ff_rate, &ff_ch,
+                                    static_cast<unsigned int>(target_sample_rate), nullptr, &pack_bytes)) {
+                PreparedPCM pcm;
+                pcm.data.reset(ff_data);
+                pcm.frames = static_cast<unsigned int>(ff_frames);
+                pcm.rate = ff_rate;
+                pcm.channels = static_cast<int>(ff_ch);
+                pcm.source_path = file_path.string();
+                return load_music_stream_prepared(std::move(pcm), name);
+            }
+#endif
+            spdlog::error("Failed to open pack music stream: {}", file_path.string());
+            return "";
+        }
 
         SF_INFO file_info;
         std::memset(&file_info, 0, sizeof(SF_INFO));

@@ -25,6 +25,7 @@
 #include "../../platform/platform.h"
 #include "../../platform/platform_windows.h"
 #include "../asset_cache.h"
+#include "../cowpack.h"
 #include "../gfx.h"
 
 namespace {
@@ -451,6 +452,11 @@ struct ChartWalk {
     void add(const fs::path& p, const fs::path& ext, bool under_fumen) {
         if (ext == ".tja" || ext == ".osu") {
             songs.push_back(p);
+        } else if (cowpack::is_pack_file(p)) {
+            // .cowpack charts are addressed by virtual paths into the pack.
+            for (fs::path& chart : cowpack::chart_paths_in_pack(p)) {
+                songs.push_back(std::move(chart));
+            }
         } else if (ext == ".osz") {
             if (osz_out) {
                 osz_out->push_back(p);
@@ -522,6 +528,10 @@ static void collect_charts_from(const fs::path& path, std::vector<fs::path>& son
             const auto ext = entry.path.extension();
             if (ext == ".tja" || ext == ".osu") {
                 songs.push_back(entry.path);
+            } else if (cowpack::is_pack_file(entry.path)) {
+                for (fs::path& chart : cowpack::chart_paths_in_pack(entry.path)) {
+                    songs.push_back(std::move(chart));
+                }
             } else if (ext == ".osz" && osz_out) {
                 osz_out->push_back(entry.path);
             } else if (ext == ".bin") {
@@ -616,6 +626,10 @@ static void collect_charts_from(const fs::path& path, std::vector<fs::path>& son
         auto ext = entry.path().extension();
         if (ext == ".tja" || ext == ".osu") {
             songs.push_back(entry.path());
+        } else if (!is_dir && cowpack::is_pack_file(entry.path())) {
+            for (fs::path& chart : cowpack::chart_paths_in_pack(entry.path())) {
+                songs.push_back(std::move(chart));
+            }
         } else if (ext == ".osz") {
             if (osz_out) {
                 osz_out->push_back(entry.path());

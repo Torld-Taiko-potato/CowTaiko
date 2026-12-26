@@ -31,10 +31,10 @@ namespace cowtaiko {
 
     CowTaikoMode current_mode(const Config& config);
 
-    // Folders song select browses in this mode. Missing folders are skipped
-    // (with a log line); an empty/unset list falls back to tja_path. The bundled
-    // "Songs" root (collections / tutorial) is appended when present so search,
-    // favorites and friends keep working in every mode.
+    // Folders song select browses in this mode, and only those: another mode's
+    // songs must not leak in through the bundled "Songs" root or tja_path.
+    // Missing folders are skipped (with a log line); an empty/unset list falls
+    // back to tja_path.
     std::vector<fs::path> song_paths(const Config& config, CowTaikoMode mode);
     std::vector<fs::path> active_song_paths(const Config& config);
 
@@ -49,6 +49,21 @@ namespace cowtaiko {
 
     // True when `path` is one of the mode's configured dan folders (or inside one).
     bool is_dan_path(const Config& config, CowTaikoMode mode, const fs::path& path);
+
+    // Dan folders of every mode. Dan course songs are playable only from the
+    // dojo, so song select excludes everything under these from its listing,
+    // search and collections.
+    std::vector<fs::path> all_dan_paths(const Config& config);
+    bool is_any_dan_path(const Config& config, const fs::path& path);
+
+    // True when `path` equals `root` or sits inside it (lexical, like the
+    // configured folder spellings the navigator walks).
+    bool path_within(const fs::path& path, const fs::path& root);
+
+    // Nijiiro-style skins put the dan dojo on the entry mode list instead of a
+    // song-select box. True when that entry board should show (and song select
+    // hides its dojo box): Nijiiro skin, a mode that has dan folders (not ESE).
+    bool dan_entry_board(const Config& config);
 
     // Small "mode label [F6]" pill drawn over song select / dan select.
     void draw_mode_overlay(const Config& config);

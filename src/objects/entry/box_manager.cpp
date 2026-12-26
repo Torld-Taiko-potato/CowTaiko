@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "../../libs/gfx/text.h"
+#include "../../libs/cowtaiko_mode.h"
 #include "../../libs/global_data.h"
 #include "../../libs/network/online_socket.h"
 
@@ -44,6 +45,13 @@ void BoxManager::build_board_list() {
 
     guest_board = guests_only(is_2p);
     online_board = OnlineSocket::available();
+    // CowTaiko: Nijiiro skins get the dan dojo on this mode list (the skin has
+    // no entry_dan label, so fall back to the dojo name). ESE has no dan.
+    dan_available = cowtaiko::dan_entry_board(*global_data.config) && !tex.options[SCO::DISABLE_DAN];
+    dan_text = font_manager.get_text_label("entry_dan");
+    if (dan_text.empty()) {
+        dan_text = "段位道場";
+    }
     dan_box_index = (dan_available && !is_2p && !guest_board) ? 1 : -1;
 
     waiwai_board = waiwai_replaces_game();

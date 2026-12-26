@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "libs/asset_cache.h"
+#include "libs/cowpack.h"
 #include "libs/audio/audio.h"
 #include "libs/file/filesystem.h"
 #include "libs/file/logging.h"
@@ -168,6 +169,8 @@ Screens check_args(int argc, char* argv[]) {
             std::cout << "  difficulty  : Difficulty level (optional, defaults to max difficulty)\n";
             std::cout << "  --auto      : Enable auto mode\n";
             std::cout << "  --practice  : Start in practice mode\n";
+            std::cout << "  --cowpack-create <folder|zip> <out.cowpack> : Create an encrypted song pack\n";
+            std::cout << "  --cowpack-list <pack.cowpack> : List a pack's contents\n";
             exit_now(0);
         } else if (!arg.empty() && arg[0] == '-') {
             std::cerr << "Error: Unknown option: " << arg << "\n";
@@ -203,13 +206,12 @@ Screens check_args(int argc, char* argv[]) {
         std::cerr << "Error: Song path could not be interpreted: " << song_path << "\n";
         exit_now(1);
     }
-    std::error_code path_ec;
-    if (!std::filesystem::exists(path, path_ec) || path_ec) {
+    if (!cowpack::path_exists(path)) {
         std::cerr << "Error: Song file not found: " << song_path << "\n";
         exit_now(1);
     }
 
-    {
+    if (!cowpack::is_virtual_path(path)) {
         std::error_code abs_ec;
         std::filesystem::path abs = std::filesystem::absolute(path, abs_ec);
         if (!abs_ec) {
@@ -782,8 +784,59 @@ static bool cowtaiko_skin_installed(const std::string& name) {
            std::filesystem::is_directory(std::filesystem::path("Skins") / name / "Graphics", ec);
 }
 
+// .cowpack pack tool: runs without starting the game (no window, no config).
+// Returns the process exit code, or -1 when argv has no pack command.
+static int cowpack_cli(int argc, char* argv[]) {
+    for (int i = 1; i < argc; i++) {
+        const std::string arg = argv[i];
+        if (arg == "--cowpack-create") {
+            if (i + 2 >= argc) {
+                std::cerr << "Usage: " << argv[0] << " --cowpack-create <folder|zip> <out.cowpack>\n";
+                return 1;
+            }
+            const std::filesystem::path input = path_from_arg(argv[i + 1]);
+            const std::filesystem::path output = path_from_arg(argv[i + 2]);
+            std::string error;
+            if (!cowpack::create_pack(input, output, error)) {
+                std::cerr << "cowpack-create failed: " << error << "\n";
+                return 1;
+            }
+            std::vector<std::string> lines;
+            if (cowpack::describe_pack(output, lines, error)) {
+                for (const std::string& line : lines) {
+                    std::cout << line << "\n";
+                }
+            }
+            std::cout << "Created " << output.string() << "\n";
+            return 0;
+        }
+        if (arg == "--cowpack-list") {
+            if (i + 1 >= argc) {
+                std::cerr << "Usage: " << argv[0] << " --cowpack-list <pack.cowpack>\n";
+                return 1;
+            }
+            const std::filesystem::path pack = path_from_arg(argv[i + 1]);
+            std::vector<std::string> lines;
+            std::string error;
+            if (!cowpack::describe_pack(pack, lines, error)) {
+                std::cerr << "cowpack-list failed: " << error << "\n";
+                return 1;
+            }
+            for (const std::string& line : lines) {
+                std::cout << line << "\n";
+            }
+            return 0;
+        }
+    }
+    return -1;
+}
+
 static int game_main(int argc, char* argv[]) {
+    if (const int cli_result = cowpack_cli(argc, argv); cli_result >= 0) {
+        return cli_result;
+    }
     platform_configure_allocator();
+    cowpack::set_log_fn([](const std::string& line) { spdlog::warn("{}", line); });
     spdlog::info("Starting YataiDON");
     set_working_directory_to_executable();
     global_data.config = new Config(get_config());

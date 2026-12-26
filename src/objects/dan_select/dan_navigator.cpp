@@ -643,23 +643,9 @@ int DanNavigator::scan_root(const fs::path& root_path) {
 }
 
 std::vector<DanBoxData> DanNavigator::scan_all_data(const std::vector<fs::path>& song_paths) {
-    std::vector<DanBoxData> data = scan_roots(song_paths);
-
-    if (data.empty() && global_data.config && !scan_abort.load()) {
-        std::vector<fs::path> library;
-        for (const fs::path& lib_root : cowtaiko::active_song_paths(*global_data.config)) {
-            if (!std::ranges::contains(song_paths, lib_root)) {
-                library.push_back(lib_root);
-            }
-        }
-        data = scan_roots(library);
-        if (!data.empty()) {
-            spdlog::warn("DanNavigator: the requested dan root yielded nothing; "
-                         "recovered {} course(s) by re-scanning the song library",
-                         data.size());
-        }
-    }
-    return data;
+    // Only the active mode's dan folders: rescanning the song library here
+    // leaked other modes' courses (and dan songs) into the dojo.
+    return scan_roots(song_paths);
 }
 
 void DanNavigator::publish(std::vector<DanBoxData>&& data) {

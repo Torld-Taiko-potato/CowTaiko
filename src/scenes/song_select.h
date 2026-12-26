@@ -3,7 +3,9 @@
 #include <future>
 #include <stop_token>
 
+#include "../libs/cowtaiko_mode.h"
 #include "../libs/gfx/color_utils.h"
+#include "../libs/global_data.h"
 #include "../libs/screen.h"
 #include "../objects/game/song_info.h"
 #include "../objects/game/transition.h"
@@ -114,7 +116,11 @@ protected:
     virtual void draw_overlays();
     virtual bool popup_open() { return player->neiro_selector.has_value() || player->modifier_selector.has_value(); }
 
-    virtual bool hides_dan() { return tex.options[SCO::DISABLE_DAN] || tex.get_skin_config(SC::ENTRY_DAN) != nullptr; }
+    virtual bool hides_dan() {
+        // Nijiiro: the dojo lives on the entry mode list, not in song select.
+        return tex.options[SCO::DISABLE_DAN] || tex.get_skin_config(SC::ENTRY_DAN) != nullptr ||
+               (global_data.config && cowtaiko::dan_entry_board(*global_data.config));
+    }
     virtual bool shows_ai_assigned() { return false; }
     virtual bool is_2p_screen() { return false; }
     virtual bool is_waiwai_screen() { return false; }

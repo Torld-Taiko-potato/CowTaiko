@@ -4,6 +4,7 @@
 #include <cmath>
 #include <random>
 
+#include "../libs/cowpack.h"
 #include "../libs/cowtaiko_mode.h"
 #include "../libs/cowtaiko_unlock.h"
 #include "../libs/file/filesystem.h"
@@ -31,7 +32,7 @@ void GameScreen::on_screen_start() {
     TJAParser::jpos_field_width = (tex.screen_width - JudgePos::X) / tex.screen_scale;
     SessionData& session_data = global_data.session_data[static_cast<int>(global_data.player_num)];
     const bool builtin = !builtin_chart().empty();
-    if (!builtin && (session_data.selected_song.empty() || !exists(session_data.selected_song))) {
+    if (!builtin && (session_data.selected_song.empty() || !cowpack::path_exists(session_data.selected_song))) {
         auto songs = get_song_files(cowtaiko::active_song_paths(*global_data.config));
         if (songs.empty()) {
             throw std::runtime_error("No songs found in tja_path, cannot load fallback song");
@@ -200,7 +201,7 @@ void GameScreen::create_players() {
 }
 
 void GameScreen::load_song_audio(AudioLoadMode mode) {
-    if (!fs::exists(parser->metadata.wave) || song_music || pending_song_load.valid()) {
+    if (!cowpack::path_exists(parser->metadata.wave) || song_music || pending_song_load.valid()) {
         return;
     }
 

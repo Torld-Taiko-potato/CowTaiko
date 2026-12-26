@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <iterator>
 
+#include "../libs/cowpack.h"
 #include "../libs/file/script.h"
 #include "../libs/gfx/text.h"
 #include "../libs/input/input.h"
@@ -105,7 +106,7 @@ void DanGameScreen::init_dan() {
     for (size_t i = 1; i < sd.dan.songs.size(); i++) {
         try {
             SongParser sp(sd.dan.songs[i].song_path);
-            if (fs::exists(sp.metadata.wave)) {
+            if (cowpack::path_exists(sp.metadata.wave)) {
                 dan_music[i] = audio.load_sound(sp.metadata.wave, "song_dan_" + std::to_string(i));
             }
         } catch (const std::exception& e) {

@@ -2,10 +2,14 @@
 
 #include <algorithm>
 
+#include "cowpack.h"
 #include "file/filesystem.h"
 #include "parsers/song_parser.h"
 
 bool is_library_song_file(const fs::path& path) {
+    if (cowpack::is_virtual_path(path)) {
+        return path.extension() == ".tja";
+    }
     if (!fs::is_regular_file(path)) {
         return false;
     }

@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <limits>
 #include <spdlog/spdlog.h>
 #include <vector>
@@ -42,16 +44,19 @@ std::vector<unsigned char> load_file_bytes(const char* path) {
     if (platform_read_file(path, data)) {
         return data;
     }
-    FILE* f = std::fopen(path, "rb");
-    if (!f) {
+    // Paths arrive as UTF-8; fopen would reinterpret them in the ANSI codepage
+    // and fail on Japanese folders (dan.json under the creative dan root).
+    const std::string utf8_path(path);
+    std::ifstream in(std::filesystem::path(std::u8string(utf8_path.begin(), utf8_path.end())), std::ios::binary);
+    if (!in) {
         spdlog::warn("FILEIO: [{}] Failed to open file", path);
         return data;
     }
-    std::fseek(f, 0, SEEK_END);
-    data.resize(std::max(0L, std::ftell(f)));
-    std::fseek(f, 0, SEEK_SET);
-    data.resize(std::fread(data.data(), 1, data.size(), f));
-    std::fclose(f);
+    in.seekg(0, std::ios::end);
+    data.resize(static_cast<size_t>(std::max<std::streamoff>(0, in.tellg())));
+    in.seekg(0, std::ios::beg);
+    in.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(data.size()));
+    data.resize(static_cast<size_t>(in.gcount()));
     return data;
 }
 

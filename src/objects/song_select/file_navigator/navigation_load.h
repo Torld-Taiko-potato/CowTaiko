@@ -99,6 +99,7 @@ struct LoadRequest {
     std::string search;
     bool hide_dan = false;
     std::vector<fs::path> dan_paths; // CowTaiko: active mode's dan folders, shown as one dojo box
+    std::vector<fs::path> excluded_paths; // CowTaiko: every mode's dan folders; their songs stay out of song select
     bool hide_collections = false;
     bool waiwai = false;
     bool waiwai_box = true;

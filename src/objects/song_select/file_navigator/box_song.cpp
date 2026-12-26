@@ -4,6 +4,7 @@
 #include <thread>
 
 #include "../../../libs/audio/audio.h"
+#include "../../../libs/cowpack.h"
 #include "../../../libs/gfx/text.h"
 #include "../../../libs/latest_worker.h"
 #include "../../../libs/network/network.h"
@@ -191,8 +192,7 @@ void SongBox::update(double current_time) {
         audio.queue_song_loudness(parser.metadata.wave, true);
         const auto wave_ext = parser.metadata.wave.extension();
         const bool bank = wave_ext == ".nus3bank" || wave_ext == ".nub";
-        std::error_code ec;
-        const bool exists = !parser.metadata.wave.empty() && fs::exists(parser.metadata.wave, ec);
+        const bool exists = !parser.metadata.wave.empty() && cowpack::path_exists(parser.metadata.wave);
         wave_kind = !exists ? WaveKind::MISSING : bank ? WaveKind::BANK : WaveKind::STREAM;
     }
     const bool is_bank = wave_kind == WaveKind::BANK;
@@ -260,7 +260,7 @@ void SongBox::update(double current_time) {
 void SongBox::expand_box() {
     BaseBox::expand_box();
     box_opened_at = get_current_ms();
-    if (!holds_preview_slot && fs::exists(parser.metadata.wave)) {
+    if (!holds_preview_slot && cowpack::path_exists(parser.metadata.wave)) {
         holds_preview_slot = true;
         preview_holders++;
     }

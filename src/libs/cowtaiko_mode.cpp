@@ -128,8 +128,6 @@ namespace cowtaiko {
         std::vector<fs::path> out;
         const auto& configured = configured_song_paths(config, mode);
         append_existing(out, configured.empty() ? config.paths.tja_path : configured, mode_name(mode));
-        // Collections / tutorial live in the bundled Songs root; keep them in every mode.
-        append_existing(out, {fs::path("Songs")}, "collections");
         if (out.empty()) {
             append_existing(out, config.paths.tja_path, "tja_path");
         }
@@ -161,12 +159,37 @@ namespace cowtaiko {
         return out;
     }
 
+    std::vector<fs::path> all_dan_paths(const Config& config) {
+        std::vector<fs::path> out;
+        for (const CowTaikoMode mode : {CowTaikoMode::Creative, CowTaikoMode::Ese, CowTaikoMode::Official}) {
+            append_existing(out, configured_dan_paths(config, mode), "dan");
+        }
+        return out;
+    }
+
+    bool path_within(const fs::path& path, const fs::path& root) {
+        return within(path, root);
+    }
+
+    bool is_any_dan_path(const Config& config, const fs::path& path) {
+        if (path.empty()) {
+            return false;
+        }
+        return std::ranges::any_of(all_dan_paths(config),
+                                   [&](const fs::path& root) { return within(path, root); });
+    }
+
     bool is_dan_path(const Config& config, CowTaikoMode mode, const fs::path& path) {
         if (path.empty()) {
             return false;
         }
         return std::ranges::any_of(configured_dan_paths(config, mode),
                                    [&](const fs::path& root) { return within(path, root); });
+    }
+
+    bool dan_entry_board(const Config& config) {
+        return config.paths.skin.string().find("Nijiiro") != std::string::npos && current_mode(config) != CowTaikoMode::Ese &&
+               !active_dan_paths(config).empty();
     }
 
     void draw_mode_overlay(const Config& config) {
