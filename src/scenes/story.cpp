@@ -232,8 +232,8 @@ void StoryScreen::on_screen_start() {
     Screen::on_screen_start();
     cowtaiko::unlock_init(cowtaiko::song_paths(*global_data.config, CowTaikoMode::Official));
     story_data::load_save();
-    if (story_data::save().chapter_cleared) {
-        cowtaiko::record_story_clear(story_data::chapter().number);
+    for (const int cleared : story_data::save().cleared_chapters) {
+        cowtaiko::record_story_clear(cleared);
     }
     player_name = scores_manager.player_1_data.username;
     if (player_name.empty()) {
@@ -278,6 +278,12 @@ void StoryScreen::on_screen_start() {
 
 void StoryScreen::advance_to(int next_id) {
     story_data::SaveData& save = story_data::save();
+    const story_data::Node* from = story_data::chapter().find(active_node);
+    if (active_node != NO_NODE &&
+        std::find(save.visited_nodes.begin(), save.visited_nodes.end(), active_node) ==
+            save.visited_nodes.end()) {
+        save.visited_nodes.push_back(active_node);
+    }
     if (replaying) {
         // Revisiting a cleared stage: back to the map, progress untouched.
         replaying = false;
@@ -287,16 +293,31 @@ void StoryScreen::advance_to(int next_id) {
         story_data::store_save();
         return;
     }
+    // Converging branch routes (chapter 2): if the next node was
+    // already done the other way round, skip ahead instead.
+    if (from && from->next_alt >= 0 &&
+        std::find(save.visited_nodes.begin(), save.visited_nodes.end(), next_id) !=
+            save.visited_nodes.end()) {
+        next_id = from->next_alt;
+    }
+    const int from_id = active_node;
     active_node = NO_NODE;
     if (next_id < 0 || !story_data::chapter().find(next_id)) {
         save.chapter_cleared = true;
-        cowtaiko::record_story_clear(story_data::chapter().number);
+        if (from) {
+            story_data::mark_chapter_cleared(
+                from->clear_chapter > 0 ? from->clear_chapter : from->chapter);
+            cowtaiko::record_story_clear(
+                from->clear_chapter > 0 ? from->clear_chapter : from->chapter);
+        }
+        cleared_node = from_id;
         state = State::Cleared;
         play_se("story_se_cleared");
         play_se("story_se_crown");
         play_se("story_se_get");
     } else {
         save.node = next_id;
+        save.chapter = story_data::chapter().find(next_id)->chapter;
         selected_node = next_id;
         state = State::Map;
     }
@@ -449,7 +470,15 @@ void StoryScreen::apply_battle_result() {
         const int coins = node->coin_reward + save.coin_bonus * 5 + power_coins;
         const int levels = story_data::add_exp(exp);
         cowtaiko::add_cow_coins(coins);
+        save.milk += node->milk_reward;
+        save.charm += node->charm_reward;
         message = "勝利！ EXP+" + std::to_string(exp) + "　Cowコイン+" + std::to_string(coins);
+        if (node->milk_reward > 0) {
+            message += "　温かいミルク+" + std::to_string(node->milk_reward);
+        }
+        if (node->charm_reward > 0) {
+            message += "　牛鈴のお守り+" + std::to_string(node->charm_reward);
+        }
         if (levels > 0) {
             play_se("story_se_levelup");
             play_se("story_se_levelup_voice");
@@ -467,7 +496,10 @@ void StoryScreen::apply_battle_result() {
         return;
     }
     // defeat: level and coins are kept; only the streak grows
-    ++save.lose_streak;
+    // (bad end No.1 counts chapter 1 losses only)
+    if (node->chapter == 1) {
+        ++save.lose_streak;
+    }
     if (save.lose_streak >= 100) {
         if (std::find(save.bad_ends.begin(), save.bad_ends.end(), 1) == save.bad_ends.end()) {
             save.bad_ends.push_back(1);
@@ -526,7 +558,10 @@ std::optional<Screens> StoryScreen::start_battle(const story_data::Node& node) {
 
 void StoryScreen::enter_node() {
     active_node = selected_node != NO_NODE ? selected_node : story_data::save().node;
-    replaying = active_node != story_data::save().node || story_data::save().chapter_cleared;
+    replaying = active_node != story_data::save().node ||
+                (story_data::save().chapter_cleared &&
+                 story_data::chapter().find(active_node) &&
+                 story_data::chapter().find(active_node)->type == story_data::NodeType::Goal);
     const story_data::Node* node = current_node();
     if (!node) {
         return;
@@ -593,11 +628,11 @@ std::optional<Screens> StoryScreen::update() {
             const story_data::SaveData& save = story_data::save();
             std::vector<int> unlocked;
             for (const story_data::Node& n : story_data::chapter().nodes) {
-                if (save.chapter_cleared || n.id <= save.node) {
-                    unlocked.push_back(n.id);
+                unlocked.push_back(n.id);
+                if (!save.chapter_cleared && n.id == save.node) {
+                    break;
                 }
             }
-            std::sort(unlocked.begin(), unlocked.end());
             if (!unlocked.empty()) {
                 auto it = std::find(unlocked.begin(), unlocked.end(), selected_node);
                 size_t index = it == unlocked.end() ? unlocked.size() - 1
@@ -622,7 +657,10 @@ std::optional<Screens> StoryScreen::update() {
             audio.play_sound("don", VolumePreset::HITSOUND);
             play_se("story_se_decide");
             play_se("story_se_popup", 0.7f);
-            if (story_data::save().chapter_cleared && node->type == story_data::NodeType::Goal) {
+            if (node->type == story_data::NodeType::Goal &&
+                story_data::is_chapter_cleared(
+                    node->clear_chapter > 0 ? node->clear_chapter : node->chapter)) {
+                cleared_node = node->id;
                 request_transition(Pending::ToCleared);
             } else {
                 request_transition(Pending::EnterNode);
@@ -656,8 +694,14 @@ std::optional<Screens> StoryScreen::update() {
                     // don on the panel starts the battle.
                     request_transition(Pending::ToBattleIntro);
                 } else if (node->type == story_data::NodeType::Goal) {
-                    story_data::save().chapter_cleared = true;
-                    cowtaiko::record_story_clear(story_data::chapter().number);
+                    const int cleared =
+                        node->clear_chapter > 0 ? node->clear_chapter : node->chapter;
+                    story_data::mark_chapter_cleared(cleared);
+                    cowtaiko::record_story_clear(cleared);
+                    if (node->next < 0) {
+                        story_data::save().chapter_cleared = true;
+                    }
+                    cleared_node = node->id;
                     story_data::store_save();
                     request_transition(Pending::ToCleared);
                 } else {
@@ -756,7 +800,20 @@ std::optional<Screens> StoryScreen::update() {
     case State::Cleared:
         if (confirm || back) {
             play_se(back ? "story_se_cancel" : "story_se_decide");
-            request_transition(Pending::ExitEntry);
+            const story_data::Node* goal = story_data::chapter().find(cleared_node);
+            if (!back && goal && goal->next >= 0 &&
+                story_data::chapter().find(goal->next)) {
+                if (story_data::save().node == goal->id) {
+                    // Chapter done: step into the next chapter's map.
+                    active_node = goal->id;
+                    replaying = false;
+                    request_transition(Pending::Advance, goal->next);
+                } else {
+                    request_transition(Pending::ToMap);
+                }
+            } else {
+                request_transition(Pending::ExitEntry);
+            }
         }
         break;
     }
@@ -806,13 +863,24 @@ void StoryScreen::draw_hud() {
 
 void StoryScreen::draw_map() {
     draw_image("story/map_bg", 0, 0, 1280, 720);
-    draw_story_text(story_data::chapter().title, 0, 92, 40, Color::WHITE, true);
     const story_data::SaveData& save = story_data::save();
+    const story_data::Node* selected_node_ptr =
+        story_data::chapter().find(selected_node != NO_NODE ? selected_node : save.node);
+    const int map_chapter = selected_node_ptr ? selected_node_ptr->chapter : save.chapter;
+    draw_story_text(story_data::chapter().title_for(map_chapter), 0, 92, 40, Color::WHITE, true);
+    bool past_progress = false;
     for (const story_data::Node& node : story_data::chapter().nodes) {
+        const bool is_progress = node.id == save.node;
+        if (node.chapter != map_chapter) {
+            if (is_progress) {
+                past_progress = true;
+            }
+            continue;
+        }
         const float x = node.map_x * 1280.0f - 36;
         const float y = node.map_y * 720.0f - 36;
         const bool current = node.id == (selected_node != NO_NODE ? selected_node : save.node);
-        const bool done = node.id < save.node || save.chapter_cleared;
+        const bool done = (!past_progress && !is_progress) || save.chapter_cleared;
         std::string icon = "story/node_talk";
         switch (node.type) {
         case story_data::NodeType::Battle: icon = "story/node_battle"; break;
@@ -834,6 +902,9 @@ void StoryScreen::draw_map() {
             const float panel_y = y > 520.0f ? y - 128.0f : y + 84.0f;
             draw_panel(panel_x, panel_y, 340, 46, Color(0, 0, 0, 170));
             draw_story_text(node.title, panel_x + 18, panel_y + 8, 24, Color::WHITE);
+        }
+        if (is_progress) {
+            past_progress = true;
         }
     }
     if (!message.empty() && message.rfind("WIN:", 0) != 0) {
@@ -865,6 +936,10 @@ void StoryScreen::draw_dialogue() {
     } else if (line.speaker == "ウシオ") {
         portrait = "story/ushio_cow";
     } else if (line.speaker == "村人") {
+        portrait = "story/villager_cow";
+    } else if (line.speaker == "ノイズ子爵") {
+        portrait = "story/enemy_noise";
+    } else if (line.speaker == "プル先生" || line.speaker == "ミズ牛") {
         portrait = "story/villager_cow";
     } else if (line.speaker == "グルモー将軍") {
         portrait = "story/enemy_boss";
@@ -912,7 +987,9 @@ void StoryScreen::draw_battle_intro() {
     if (node->enemy == "黒い影") {
         draw_image("story/enemy_shadow", 930, 126, 320, 400); // padded art, see draw_dialogue
     } else {
-        draw_image(node->boss ? "story/enemy_boss" : "story/enemy_cow", 946, 148, 288, 360);
+        draw_image(node->enemy == "ノイズ子爵" ? "story/enemy_noise"
+                   : node->boss ? "story/enemy_boss" : "story/enemy_cow",
+                   946, 148, 288, 360);
     }
     // Panel: song, difficulty and the condition that defeats this enemy
     // (set per battle in story.json "winCondition"; bosses differ).
@@ -1050,21 +1127,28 @@ void StoryScreen::draw_special_end() {
 }
 
 void StoryScreen::draw_cleared() {
+    const story_data::Node* goal = story_data::chapter().find(cleared_node);
+    const int cleared = goal ? (goal->clear_chapter > 0 ? goal->clear_chapter : goal->chapter) : 1;
     draw_image("story/map_bg", 0, 0, 1280, 720);
-    draw_story_text("第1章クリア！", 0, 96, 56, Color::WHITE, true);
-    draw_story_text("奪われた朝の音は、村に戻った。", 0, 168, 30, Color::WHITE, true);
+    draw_story_text("第" + std::to_string(cleared) + "章クリア！", 0, 96, 56, Color::WHITE, true);
+    draw_story_text(goal && !goal->clear_text.empty() ? goal->clear_text
+                                                     : "奪われた朝の音は、村に戻った。",
+                    0, 168, 30, Color::WHITE, true);
     draw_ground_shadow(500, 608, 280);
     draw_image("story/calf", 360, 210, 280, 400);
     draw_ground_shadow(850, 608, 300);
     draw_hero(850, 612, 1.2f, AnimIndex::DON_RESULT_FULL_LOOP);
     // Chapter-clear unlock: the boss song joins normal play
-    // (unlock.json story condition, chapter 1).
-    draw_panel(240, 492, 800, 118, Color(255, 190, 60, 240));
-    draw_story_text("演奏ゲームで遊べる楽曲が増えたドン！", 0, 510, 32,
-                    Color(50, 40, 35, 255), true);
-    draw_story_text("ハッピーシンセサイザ (Cover)", 0, 554, 38,
-                    Color(200, 40, 40, 255), true);
-    draw_story_text("ドンでエントリーへ戻る", 0, 652, 26, Color::WHITE, true);
+    // (unlock.json story condition for this chapter).
+    if (goal && !goal->unlock_song.empty()) {
+        draw_panel(240, 492, 800, 118, Color(255, 190, 60, 240));
+        draw_story_text("演奏ゲームで遊べる楽曲が増えたドン！", 0, 510, 32,
+                        Color(50, 40, 35, 255), true);
+        draw_story_text(goal->unlock_song, 0, 554, 38,
+                        Color(200, 40, 40, 255), true);
+    }
+    draw_story_text(goal && goal->next >= 0 ? "ドンで次の章へ" : "ドンでエントリーへ戻る",
+                    0, 652, 26, Color::WHITE, true);
     draw_hud();
 }
 
@@ -1123,6 +1207,7 @@ BattleGameScreen::Setup StoryGameScreen::battle_setup() const {
     setup.skill_slots = {0, 1, 2};
     setup.moves = 3;
     setup.story_enemy = global_data.story_battle.enemy == "黒い影" ? "enemy_shadow"
+                        : global_data.story_battle.enemy == "ノイズ子爵" ? "enemy_noise"
                         : global_data.story_battle.boss ? "enemy_boss" : "enemy_cow";
     return setup;
 }

@@ -182,5 +182,9 @@
   "enemy_shadow": {
     "x": 0,
     "y": 0
+  },
+  "enemy_noise": {
+    "x": 0,
+    "y": 0
   }
 }

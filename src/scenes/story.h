@@ -50,6 +50,7 @@ private:
     int active_node = NO_NODE; // node currently entered
     bool replaying = false;
     int choice = 0;
+    int cleared_node = NO_NODE; // goal node shown on the cleared screen
     int shop_index = 0;
     std::string message;
     std::string player_name;

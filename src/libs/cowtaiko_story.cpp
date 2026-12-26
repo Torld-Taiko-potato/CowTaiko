@@ -112,62 +112,89 @@ namespace cowtaiko::story {
             if (doc.Parse(text.c_str()).HasParseError() || !doc.IsObject()) {
                 return false;
             }
-            auto nodes_it = doc.FindMember("nodes");
-            if (nodes_it == doc.MemberEnd() || !nodes_it->value.IsArray() || nodes_it->value.Empty()) {
-                return false;
+            // {"chapters":[{chapter,title,nodes}, ...]} or the old
+            // single-chapter {chapter,title,nodes} shape.
+            std::vector<const rapidjson::Value*> chapter_docs;
+            auto chapters_it = doc.FindMember("chapters");
+            if (chapters_it != doc.MemberEnd() && chapters_it->value.IsArray()) {
+                for (const auto& value : chapters_it->value.GetArray()) {
+                    if (value.IsObject()) {
+                        chapter_docs.push_back(&value);
+                    }
+                }
+            } else {
+                chapter_docs.push_back(&doc);
             }
             Chapter chapter;
-            chapter.number = json_int(doc, "chapter", 1);
-            chapter.title = json_string(doc, "title", "第1章");
-            for (const auto& value : nodes_it->value.GetArray()) {
-                if (!value.IsObject()) {
+            for (const rapidjson::Value* chapter_doc : chapter_docs) {
+                auto nodes_it = chapter_doc->FindMember("nodes");
+                if (nodes_it == chapter_doc->MemberEnd() || !nodes_it->value.IsArray()) {
                     continue;
                 }
-                Node node;
-                node.id = json_int(value, "id", static_cast<int>(chapter.nodes.size()));
-                node.type = node_type(json_string(value, "type", "dialogue"));
-                node.title = json_string(value, "title");
-                node.map_x = json_float(value, "mapX", 0.1f);
-                node.map_y = json_float(value, "mapY", 0.8f);
-                node.next = json_int(value, "next", -1);
-                node.enemy = json_string(value, "enemy");
-                node.boss = json_bool(value, "boss", false);
-                node.scripted_lose = json_bool(value, "scriptedLose", false);
-                node.enemy_hp = json_int(value, "enemyHp", 300);
-                node.song = json_string(value, "song");
-                node.difficulty = json_int(value, "difficulty", 1);
-                auto win_it2 = value.FindMember("winCondition");
-                if (win_it2 != value.MemberEnd() && win_it2->value.IsObject()) {
-                    node.win_type = json_string(win_it2->value, "type", node.win_type);
-                    node.win_max_miss = json_int(win_it2->value, "maxMiss", node.win_max_miss);
-                    node.win_min_good = json_int(win_it2->value, "minGood", node.win_min_good);
-                    node.win_label = json_string(win_it2->value, "label");
+                const int number = json_int(*chapter_doc, "chapter", 1);
+                const std::string title = json_string(*chapter_doc, "title", "第1章");
+                if (chapter.titles.empty()) {
+                    chapter.number = number;
+                    chapter.title = title;
                 }
-                node.exp_reward = json_int(value, "exp", 30);
-                node.coin_reward = json_int(value, "coins", 10);
-                node.choice_a = json_string(value, "choiceA");
-                node.choice_b = json_string(value, "choiceB");
-                node.next_a = json_int(value, "nextA", -1);
-                node.next_b = json_int(value, "nextB", -1);
-                auto win_it = value.FindMember("winLines");
-                if (win_it != value.MemberEnd() && win_it->value.IsArray()) {
-                    for (const auto& line : win_it->value.GetArray()) {
-                        if (line.IsObject()) {
-                            node.win_lines.push_back(
-                                {json_string(line, "speaker", "モコ"), json_string(line, "text")});
+                chapter.titles.push_back({number, title});
+                for (const auto& value : nodes_it->value.GetArray()) {
+                    if (!value.IsObject()) {
+                        continue;
+                    }
+                    Node node;
+                    node.chapter = number;
+                    node.id = json_int(value, "id", static_cast<int>(chapter.nodes.size()));
+                    node.type = node_type(json_string(value, "type", "dialogue"));
+                    node.title = json_string(value, "title");
+                    node.map_x = json_float(value, "mapX", 0.1f);
+                    node.map_y = json_float(value, "mapY", 0.8f);
+                    node.next = json_int(value, "next", -1);
+                    node.next_alt = json_int(value, "nextAlt", -1);
+                    node.enemy = json_string(value, "enemy");
+                    node.boss = json_bool(value, "boss", false);
+                    node.scripted_lose = json_bool(value, "scriptedLose", false);
+                    node.enemy_hp = json_int(value, "enemyHp", 300);
+                    node.song = json_string(value, "song");
+                    node.difficulty = json_int(value, "difficulty", 1);
+                    auto win_it2 = value.FindMember("winCondition");
+                    if (win_it2 != value.MemberEnd() && win_it2->value.IsObject()) {
+                        node.win_type = json_string(win_it2->value, "type", node.win_type);
+                        node.win_max_miss = json_int(win_it2->value, "maxMiss", node.win_max_miss);
+                        node.win_min_good = json_int(win_it2->value, "minGood", node.win_min_good);
+                        node.win_label = json_string(win_it2->value, "label");
+                    }
+                    node.exp_reward = json_int(value, "exp", 30);
+                    node.coin_reward = json_int(value, "coins", 10);
+                    node.milk_reward = json_int(value, "milkReward", 0);
+                    node.charm_reward = json_int(value, "charmReward", 0);
+                    node.clear_chapter = json_int(value, "clearChapter", 0);
+                    node.unlock_song = json_string(value, "unlockSong");
+                    node.clear_text = json_string(value, "clearText");
+                    node.choice_a = json_string(value, "choiceA");
+                    node.choice_b = json_string(value, "choiceB");
+                    node.next_a = json_int(value, "nextA", -1);
+                    node.next_b = json_int(value, "nextB", -1);
+                    auto win_it = value.FindMember("winLines");
+                    if (win_it != value.MemberEnd() && win_it->value.IsArray()) {
+                        for (const auto& line : win_it->value.GetArray()) {
+                            if (line.IsObject()) {
+                                node.win_lines.push_back(
+                                    {json_string(line, "speaker", "モコ"), json_string(line, "text")});
+                            }
                         }
                     }
-                }
-                auto lines_it = value.FindMember("lines");
-                if (lines_it != value.MemberEnd() && lines_it->value.IsArray()) {
-                    for (const auto& line : lines_it->value.GetArray()) {
-                        if (line.IsObject()) {
-                            node.lines.push_back(
-                                {json_string(line, "speaker", "calf"), json_string(line, "text")});
+                    auto lines_it = value.FindMember("lines");
+                    if (lines_it != value.MemberEnd() && lines_it->value.IsArray()) {
+                        for (const auto& line : lines_it->value.GetArray()) {
+                            if (line.IsObject()) {
+                                node.lines.push_back(
+                                    {json_string(line, "speaker", "calf"), json_string(line, "text")});
+                            }
                         }
                     }
+                    chapter.nodes.push_back(std::move(node));
                 }
-                chapter.nodes.push_back(std::move(node));
             }
             if (chapter.nodes.empty()) {
                 return false;
@@ -180,6 +207,7 @@ namespace cowtaiko::story {
             Chapter chapter;
             chapter.number = 1;
             chapter.title = "第1章　奪われた朝の音";
+            chapter.titles.push_back({1, chapter.title});
             {
                 // Prologue tutorial battle: a scripted loss against the
                 // black shadow, before chapter 1 proper.
@@ -303,6 +331,27 @@ namespace cowtaiko::story {
         return nodes.empty() ? 0 : nodes.front().id;
     }
 
+    std::string Chapter::title_for(int chapter_number) const {
+        for (const auto& entry : titles) {
+            if (entry.first == chapter_number) {
+                return entry.second;
+            }
+        }
+        return title;
+    }
+
+    bool is_chapter_cleared(int chapter_number) {
+        const SaveData& data = save();
+        return std::find(data.cleared_chapters.begin(), data.cleared_chapters.end(),
+                         chapter_number) != data.cleared_chapters.end();
+    }
+
+    void mark_chapter_cleared(int chapter_number) {
+        if (chapter_number > 0 && !is_chapter_cleared(chapter_number)) {
+            g_save.cleared_chapters.push_back(chapter_number);
+        }
+    }
+
     const Chapter& chapter() {
         if (!g_chapter_loaded) {
             g_chapter_loaded = true;
@@ -365,8 +414,44 @@ namespace cowtaiko::story {
                 }
             }
         }
+        g_save.cleared_chapters.clear();
+        auto cleared_it = doc.FindMember("clearedChapters");
+        if (cleared_it != doc.MemberEnd() && cleared_it->value.IsArray()) {
+            for (const auto& value : cleared_it->value.GetArray()) {
+                if (value.IsInt()) {
+                    g_save.cleared_chapters.push_back(value.GetInt());
+                }
+            }
+        }
+        g_save.visited_nodes.clear();
+        auto visited_it = doc.FindMember("visitedNodes");
+        if (visited_it != doc.MemberEnd() && visited_it->value.IsArray()) {
+            for (const auto& value : visited_it->value.GetArray()) {
+                if (value.IsInt()) {
+                    g_save.visited_nodes.push_back(value.GetInt());
+                }
+            }
+        }
         if (!chapter().find(g_save.node)) {
             g_save.node = chapter().first_node();
+        }
+        // Saves from before chapter 2 existed: chapterCleared meant
+        // chapter 1 done, sitting on its goal node. Record the clear
+        // and step into the next chapter when there is one.
+        if (g_save.chapter_cleared && g_save.cleared_chapters.empty()) {
+            g_save.cleared_chapters.push_back(g_save.chapter);
+        }
+        if (const Node* node = chapter().find(g_save.node)) {
+            g_save.chapter = node->chapter;
+            if (node->type == NodeType::Goal && node->next >= 0 &&
+                is_chapter_cleared(node->clear_chapter > 0 ? node->clear_chapter
+                                                           : node->chapter)) {
+                if (const Node* next = chapter().find(node->next)) {
+                    g_save.node = next->id;
+                    g_save.chapter = next->chapter;
+                    g_save.chapter_cleared = false;
+                }
+            }
         }
         return true;
     }
@@ -396,6 +481,16 @@ namespace cowtaiko::story {
             special.PushBack(number, alloc);
         }
         doc.AddMember("specialEnds", special, alloc);
+        rapidjson::Value cleared(rapidjson::kArrayType);
+        for (const int number : g_save.cleared_chapters) {
+            cleared.PushBack(number, alloc);
+        }
+        doc.AddMember("clearedChapters", cleared, alloc);
+        rapidjson::Value visited(rapidjson::kArrayType);
+        for (const int id : g_save.visited_nodes) {
+            visited.PushBack(id, alloc);
+        }
+        doc.AddMember("visitedNodes", visited, alloc);
 
         rapidjson::StringBuffer buffer;
         rapidjson::PrettyWriter<rapidjson::StringBuffer> writer(buffer);

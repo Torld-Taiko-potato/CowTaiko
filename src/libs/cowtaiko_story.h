@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -37,6 +38,7 @@ namespace cowtaiko::story {
 
     struct Node {
         int id = 0;
+        int chapter = 1;
         NodeType type = NodeType::Dialogue;
         std::string title;
         float map_x = 0.0f; // 0..1 across the map background
@@ -69,14 +71,28 @@ namespace cowtaiko::story {
         std::string choice_b;
         int next_a = -1;
         int next_b = -1;
+        // branch routes that converge: when `next` was already visited,
+        // advance goes to next_alt instead (chapter 2: warehouse / spring
+        // in either order, then onward).
+        int next_alt = -1;
+        int milk_reward = 0;  // battle win: warm milk stock gained
+        int charm_reward = 0; // battle win: cowbell charm stock gained
+        // goal node: chapter cleared here, song unlocked in normal play
+        int clear_chapter = 0;
+        std::string unlock_song;
+        std::string clear_text;
     };
 
+    // All chapters' nodes in one list (ids unique across chapters);
+    // each node carries its chapter number for the map / titles.
     struct Chapter {
         int number = 1;
         std::string title;
+        std::vector<std::pair<int, std::string>> titles; // chapter -> title
         std::vector<Node> nodes;
         const Node* find(int id) const;
         int first_node() const;
+        std::string title_for(int chapter_number) const;
     };
 
     struct SaveData {
@@ -92,7 +108,9 @@ namespace cowtaiko::story {
         int lose_streak = 0; // consecutive battle losses; 100 = bad end No.1
         std::vector<int> bad_ends; // collected bad-end numbers
         std::vector<int> special_ends; // collected special-ending numbers
-        bool chapter_cleared = false;
+        bool chapter_cleared = false; // latest chapter cleared
+        std::vector<int> cleared_chapters;
+        std::vector<int> visited_nodes; // for converging branch routes
     };
 
     // Loads cowtaiko/story.json when present, otherwise the built-in chapter.
@@ -101,6 +119,8 @@ namespace cowtaiko::story {
     bool load_save();
     bool store_save();
     void reset_save();
+    bool is_chapter_cleared(int chapter_number);
+    void mark_chapter_cleared(int chapter_number);
 
     int exp_for_next_level(int level);
     // Adds exp, returns how many levels were gained.

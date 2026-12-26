@@ -55,6 +55,15 @@
           "chapter": 1
         }
       ]
+    },
+    {
+      "song": "Run! Dance! Run!",
+      "conditions": [
+        {
+          "type": "story",
+          "chapter": 2
+        }
+      ]
     }
   ],
   "titles": [
