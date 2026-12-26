@@ -38,6 +38,12 @@ private:
     void update_bgm();
     void stop_bgm();
     size_t line_index = 0;
+    // Map stage selection (left/right kat): cursor over unlocked nodes,
+    // separate from save.node progress so cleared stages can be revisited
+    // without rewinding progress.
+    int selected_node = -1;
+    int active_node = -1; // node currently entered, -1 = none
+    bool replaying = false;
     int choice = 0;
     int shop_index = 0;
     std::string message;
@@ -84,6 +90,7 @@ protected:
     Screens select_screen() const override { return Screens::STORY; }
     Screens result_screen() const override { return Screens::STORY; }
     Setup battle_setup() const override;
+    Modifiers get_player_modifiers(PlayerNum pn) override;
     bool records_battle() const override { return false; }
     void on_battle_note(const Note& note, Judgments judgment) override;
 

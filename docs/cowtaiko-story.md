@@ -48,7 +48,7 @@
   ファイルが無い/壊れている場合は内蔵の第1章データを使う。
 - セーブ: `cowtaiko-local/story-save.json`
   （進行ノード、レベル、EXP、アイテム、連敗数、バッドエンド回収）。
-- 店アイテム: 温かいミルク（次バトル敵HP-20%）、牛鈴のお守り
+- 店アイテム: 温かいミルク（次バトル敵HP-20%）、牛鈴のお守り。価格は第1章報酬（20/50/70/150）に合わせ 10/30/50/40/40 コイン
   （ミス時の敵HP回復を防ぐ）、太鼓のバチ強化、経験のお守り、コインのお守り。
 
 ## 素材
@@ -64,7 +64,7 @@ enso_battle側の素材を使う。
 **公開前に自前素材へ差し替える前提**（BGM・どんちゃん素材と同じ扱い）。
 割り当て:
 
-- 会話送り: `song_select/skip.ogg`（＋ドン）
+- 会話送り: ドンのみ
 - 選択移動（店・分岐）: `global/timer_blip.ogg`（＋カッ）
 - 決定: `dan_select/confirm_box.ogg`（＋ドン）。マップ決定時は
   `campaign/kinotake_se_popup.ogg` も重ねる
@@ -79,8 +79,14 @@ enso_battle側の素材を使う。
 - 敗北: `dan_result/atmos_fail.ogg`
 - バッドエンド突入: `game_over/jingle.ogg`
 - 章クリア: `battle_result/se_complete.ogg`＋`result/crown.ogg`
-- バトル開始: 通常敵は `campaign/kinotake_se_tsuzumi.ogg`、
-  ボスは `song_select/battle_story/se_boss_title.ogg`
+- バトル開始: 通常敵は `campaign/kinotake_se_tsuzumi.ogg`＋
+  開始ボイス `song_select/voice_start_song_1p.ogg`（始まるドン！）、
+  ボスは `song_select/battle_story/se_boss_title.ogg`＋
+  `song_select/voice_battle_begin.ogg`
+- ノーツ速度は通常演奏のモディファイア設定をそのまま使う
+  （enso_battle側のsubdiffは持ち込まない）
+- 攻撃力はenso_battleと同じスケール（Lv1で30）。敵HPは
+  story.jsonの値×4で出し、表示ダメージ＝HP減少量になる
 - バトル中: ヒット／スキル／ボス演出のSEはenso_battle側
   （`game/enso_battle/`）がそのまま鳴る。ストーリー側は不足分だけ
   足す。大音符の良で `se_boss_knock.ogg`（150ms間引き）、不可で

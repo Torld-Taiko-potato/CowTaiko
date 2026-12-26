@@ -8,6 +8,7 @@
 #include "../libs/file/scores.h"
 #include "../libs/file/filesystem.h"
 #include "../libs/input/input.h"
+#include "../objects/game/battle_match.h"
 
 namespace story_data = cowtaiko::story;
 
@@ -86,11 +87,11 @@ namespace {
         int price;
     };
     constexpr ShopItem SHOP_ITEMS[] = {
-        {"温かいミルク", "次のバトルで敵HPが20%減る", 30},
-        {"牛鈴のお守り", "ミス時の敵HP回復を防ぐ", 50},
-        {"太鼓のバチ強化", "攻撃力アップ（永続）", 80},
-        {"経験のお守り", "EXPアップ（永続）", 60},
-        {"コインのお守り", "Cowコイン報酬アップ（永続）", 60},
+        {"温かいミルク", "次のバトルで敵HPが20%減る", 10},
+        {"牛鈴のお守り", "ミス時の敵HP回復を防ぐ", 30},
+        {"太鼓のバチ強化", "攻撃力アップ（永続）", 50},
+        {"経験のお守り", "EXPアップ（永続）", 40},
+        {"コインのお守り", "Cowコイン報酬アップ（永続）", 40},
     };
     constexpr int SHOP_COUNT = 5;
 
@@ -115,7 +116,6 @@ namespace {
     void load_story_sounds() {
         struct SeDef { const char* path; const char* name; };
         constexpr SeDef DEFS[] = {
-            {"Sounds/song_select/skip.ogg", "story_se_talk"},
             {"Sounds/global/timer_blip.ogg", "story_se_select"},
             {"Sounds/dan_select/confirm_box.ogg", "story_se_decide"},
             {"Sounds/song_select/cancel.ogg", "story_se_cancel"},
@@ -138,6 +138,8 @@ namespace {
             {"Sounds/game/enso_battle/se_boss_shake.ogg", "story_se_miss"},
             {"Sounds/game/enso_battle/se_boss_land.ogg", "story_se_boss_land"},
             {"Sounds/campaign/kinotake_se_tsuzumi.ogg", "story_se_battle_start"},
+            {"Sounds/song_select/voice_start_song_1p.ogg", "story_se_start_voice"},
+            {"Sounds/song_select/voice_battle_begin.ogg", "story_se_boss_voice"},
         };
         for (const SeDef& def : DEFS) {
             if (!audio.has_sound(def.name)) {
@@ -149,6 +151,11 @@ namespace {
 } // namespace
 
 const story_data::Node* StoryScreen::current_node() const {
+    if (active_node >= 0) {
+        if (const story_data::Node* node = story_data::chapter().find(active_node)) {
+            return node;
+        }
+    }
     return story_data::chapter().find(story_data::save().node);
 }
 
@@ -186,6 +193,9 @@ void StoryScreen::on_screen_start() {
     if (global_data.story_battle.pending_result) {
         apply_battle_result();
     }
+    if (selected_node < 0) {
+        selected_node = story_data::save().node;
+    }
     audio.load_sound(resolve_skin_path("Sounds/campaign/kinotake_bgm.ogg"), "story_bgm_map");
     audio.load_sound(resolve_skin_path("Sounds/entry/name_select_bgm.ogg"), "story_bgm_dialogue");
     audio.load_sound(resolve_skin_path("Sounds/reward_shop/shop_bgm.ogg"), "story_bgm_shop");
@@ -199,6 +209,16 @@ void StoryScreen::on_screen_start() {
 
 void StoryScreen::advance_to(int next_id) {
     story_data::SaveData& save = story_data::save();
+    if (replaying) {
+        // Revisiting a cleared stage: back to the map, progress untouched.
+        replaying = false;
+        selected_node = active_node;
+        active_node = -1;
+        state = State::Map;
+        story_data::store_save();
+        return;
+    }
+    active_node = -1;
     if (next_id < 0 || !story_data::chapter().find(next_id)) {
         save.chapter_cleared = true;
         state = State::Cleared;
@@ -206,6 +226,7 @@ void StoryScreen::advance_to(int next_id) {
         play_se("story_se_crown");
     } else {
         save.node = next_id;
+        selected_node = next_id;
         state = State::Map;
     }
     story_data::store_save();
@@ -361,7 +382,10 @@ std::optional<Screens> StoryScreen::start_battle(const story_data::Node& node) {
     global_data.story_battle.node_id = node.id;
     global_data.story_battle.enemy = node.enemy;
     global_data.story_battle.boss = node.boss;
-    int hp = node.enemy_hp;
+    // Enemy HP is stored on the old story scale; enso_battle damage
+    // numbers run about 4x that, so field HP on the enso scale and the
+    // displayed damage is exactly what comes off the HP bar.
+    int hp = node.enemy_hp * 4;
     story_data::SaveData& save = story_data::save();
     if (save.milk > 0) {
         --save.milk;
@@ -373,6 +397,8 @@ std::optional<Screens> StoryScreen::start_battle(const story_data::Node& node) {
 }
 
 void StoryScreen::enter_node() {
+    active_node = selected_node >= 0 ? selected_node : story_data::save().node;
+    replaying = active_node != story_data::save().node || story_data::save().chapter_cleared;
     const story_data::Node* node = current_node();
     if (!node) {
         return;
@@ -428,12 +454,43 @@ std::optional<Screens> StoryScreen::update() {
     const bool back = check_key_pressed(global_data.config->keys.back_key);
 
     switch (state) {
-    case State::Map:
+    case State::Map: {
         if (back) {
             play_se("story_se_cancel");
             request_transition(Pending::ExitEntry);
         }
-        if (confirm && node) {
+        if (left || right) {
+            // Left/right kat moves the cursor over unlocked stages
+            // (cleared ones included, so they can be revisited).
+            const story_data::SaveData& save = story_data::save();
+            std::vector<int> unlocked;
+            for (const story_data::Node& n : story_data::chapter().nodes) {
+                if (save.chapter_cleared || n.id <= save.node) {
+                    unlocked.push_back(n.id);
+                }
+            }
+            std::sort(unlocked.begin(), unlocked.end());
+            if (!unlocked.empty()) {
+                auto it = std::find(unlocked.begin(), unlocked.end(), selected_node);
+                size_t index = it == unlocked.end() ? unlocked.size() - 1
+                                                    : static_cast<size_t>(it - unlocked.begin());
+                if (left && index > 0) {
+                    --index;
+                } else if (right && index + 1 < unlocked.size()) {
+                    ++index;
+                }
+                if (unlocked[index] != selected_node) {
+                    selected_node = unlocked[index];
+                    audio.play_sound("kat", VolumePreset::HITSOUND);
+                    play_se("story_se_select", 0.6f);
+                    message.clear();
+                }
+            }
+        }
+        const story_data::Node* selected =
+            story_data::chapter().find(selected_node >= 0 ? selected_node : story_data::save().node);
+        if (confirm && selected) {
+            node = selected;
             audio.play_sound("don", VolumePreset::HITSOUND);
             play_se("story_se_decide");
             play_se("story_se_popup", 0.7f);
@@ -444,6 +501,7 @@ std::optional<Screens> StoryScreen::update() {
             }
         }
         break;
+    }
     case State::Dialogue: {
         if (!node) {
             state = State::Map;
@@ -453,7 +511,6 @@ std::optional<Screens> StoryScreen::update() {
         const auto& lines = win_dialogue ? node->win_lines : node->lines;
         if (confirm) {
             audio.play_sound("don", VolumePreset::HITSOUND);
-            play_se("story_se_talk", 0.8f);
             ++line_index;
             if (line_index < lines.size() && lines[line_index].speaker == "黒い影") {
                 play_se("story_se_shadow");
@@ -534,7 +591,6 @@ std::optional<Screens> StoryScreen::update() {
     case State::BadEnd:
         if (confirm) {
             audio.play_sound("don", VolumePreset::HITSOUND);
-            play_se("story_se_talk", 0.8f);
             ++line_index;
             if (line_index >= 12) {
                 message = "バッドエンドその1 回収！";
@@ -591,7 +647,7 @@ void StoryScreen::draw_map() {
     for (const story_data::Node& node : story_data::chapter().nodes) {
         const float x = node.map_x * 1280.0f - 36;
         const float y = node.map_y * 720.0f - 36;
-        const bool current = node.id == save.node;
+        const bool current = node.id == (selected_node >= 0 ? selected_node : save.node);
         const bool done = node.id < save.node || save.chapter_cleared;
         std::string icon = "story/node_talk";
         switch (node.type) {
@@ -620,7 +676,7 @@ void StoryScreen::draw_map() {
         draw_panel(240, 640, 800, 52, Color(0, 0, 0, 170));
         draw_story_text(message, 0, 652, 26, Color(255, 240, 180, 255), true);
     } else {
-        draw_story_text("ドンで進む　カッ（戻るキー）でエントリーへ", 0, 676, 24, Color::WHITE, true);
+        draw_story_text("左右カッでステージ選択　ドンで進む　戻るキーでエントリーへ", 0, 676, 24, Color::WHITE, true);
     }
     draw_hud();
 }
@@ -778,6 +834,15 @@ void StoryScreen::draw() {
 // the setup (stage / HP / attack from level and items), the miss heal,
 // and the win/lose hand-back through global_data.story_battle.
 
+Modifiers StoryGameScreen::get_player_modifiers(PlayerNum pn) {
+    // Exactly the normal-play modifiers (note speed included); the
+    // enso_battle subdiff left in the session must not leak into story.
+    Modifiers modifiers = GameScreen::get_player_modifiers(pn);
+    modifiers.subdiff = 0;
+    modifiers.auto_play = global_data.force_auto_play;
+    return modifiers;
+}
+
 BattleGameScreen::Setup StoryGameScreen::battle_setup() const {
     Setup setup;
     setup.stage = global_data.story_battle.boss ? 2 : 1;
@@ -785,7 +850,9 @@ BattleGameScreen::Setup StoryGameScreen::battle_setup() const {
     setup.boss_hp_max = std::max(1, global_data.story_battle.enemy_hp_max);
     setup.boss_hp = setup.boss_hp_max;
     const story_data::SaveData& save = story_data::save();
-    setup.attack = 8 + (save.level - 1) * 2 + save.atk_bonus * 3;
+    // Same attack scale as enso_battle (30 at level 1), so the damage
+    // number shown is the amount the enemy HP drops.
+    setup.attack = battle_base_attack(save.level) + save.atk_bonus * 10;
     // no skills/chests/orbs in story battles, and nothing is submitted
     setup.skill_slots = {};
     return setup;
@@ -813,7 +880,7 @@ void StoryGameScreen::on_battle_note(const Note& note, Judgments judgment) {
     }
     // the enemy takes a little sound back, unless a cowbell charm is held
     if (story_data::save().charm <= 0) {
-        heal_boss(4);
+        heal_boss(15);
     }
 }
 
@@ -827,6 +894,7 @@ void StoryGameScreen::on_screen_start() {
     BattleGameScreen::on_screen_start();
     load_story_sounds();
     play_se(global_data.story_battle.boss ? "story_se_shadow" : "story_se_battle_start");
+    play_se(global_data.story_battle.boss ? "story_se_boss_voice" : "story_se_start_voice");
 }
 
 std::optional<Screens> StoryGameScreen::update() {
