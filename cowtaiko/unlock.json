@@ -127,6 +127,54 @@
         "song": "*",
         "difficulty": 3
       }
+    },
+    {
+      "id": "story_ch1",
+      "name": "音を取り戻す旅人",
+      "condition": {
+        "type": "story",
+        "chapter": 1
+      }
+    },
+    {
+      "id": "story_ch2",
+      "name": "眠る子牛たちの守り手",
+      "condition": {
+        "type": "story",
+        "chapter": 2
+      }
+    },
+    {
+      "id": "story_ch3",
+      "name": "港に汽笛を鳴らす者",
+      "condition": {
+        "type": "story",
+        "chapter": 3
+      }
+    },
+    {
+      "id": "story_ch4",
+      "name": "無音遺跡の探索者",
+      "condition": {
+        "type": "story",
+        "chapter": 4
+      }
+    },
+    {
+      "id": "story_ch5",
+      "name": "天空牧場の挑戦者",
+      "condition": {
+        "type": "story",
+        "chapter": 5
+      }
+    },
+    {
+      "id": "story_clear",
+      "name": "音を分け合う者",
+      "condition": {
+        "type": "story",
+        "chapter": 6
+      }
     }
   ]
 }

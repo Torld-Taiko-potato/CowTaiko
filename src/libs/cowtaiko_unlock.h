@@ -141,8 +141,9 @@ namespace cowtaiko {
                                      bool full_combo);
     // Records a dan pass (any mode) and returns newly earned title names.
     std::vector<std::string> record_dan_clear(const std::string& dan_title);
-    // Records a story chapter clear (unlocks story-condition charts).
-    void record_story_clear(int chapter);
+    // Records a story chapter clear (unlocks story-condition charts
+    // and titles); returns newly earned title names.
+    std::vector<std::string> record_story_clear(int chapter);
     // Earns every title whose condition now holds; returns the new names.
     std::vector<std::string> check_titles(const std::string& today);
     // The most recent grant, for the result screen. Consumed on read.

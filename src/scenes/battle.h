@@ -68,6 +68,7 @@ protected:
         std::string story_background;
         int skill_damage = 0; // 0 = attack * BATTLE_SKILL_ATTACKS (enso)
         bool score_battle = false; // story final boss: score battle, no enemy HP / damage
+        bool end_roll = false; // story end roll: bottom lane, no characters / HP / skills
     };
     virtual Setup battle_setup() const;
     // false: local battle only -- no status fetch, no result submission
@@ -76,6 +77,9 @@ protected:
     // Drawn under the overlay front layer (end banner etc.), so HUD
     // text is covered by the closing curtain like everything else.
     virtual void draw_battle_hud() {}
+    // Drawn over the overlay back layer, under the lanes (end roll
+    // backgrounds + credits live here).
+    virtual void draw_battle_back() {}
     void heal_boss(int amount);
     int boss_hp_value() const { return boss_hp; }
     int battle_power_value() const { return total_damage / 10; }
@@ -111,6 +115,7 @@ private:
     std::string story_background;
     int skill_damage = 0;
     bool score_battle = false;
+    bool end_roll = false;
     bool ended = false;
     bool gogo = false;
 

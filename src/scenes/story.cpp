@@ -45,6 +45,26 @@ namespace {
     // 以後別做朋友 The Distance of Love on oni (omote), under a
     // strict exam (miss 0, OK 2 or fewer). The end roll after it
     // stays on its usual chart.
+    // The end roll (node 57): played straight after the final boss,
+    // lane on the bottom side, no characters, credits scrolling over
+    // backgrounds that change above the lane (user request).
+    // Story titles (unlock.json "titles", story condition per chapter).
+    const char* story_title_for_chapter(int chapter) {
+        switch (chapter) {
+        case 1: return "音を取り戻す旅人";
+        case 2: return "眠る子牛たちの守り手";
+        case 3: return "港に汽笛を鳴らす者";
+        case 4: return "無音遺跡の探索者";
+        case 5: return "天空牧場の挑戦者";
+        case 6: return "音を分け合う者";
+        default: return "";
+        }
+    }
+
+    bool is_end_roll_node(const story_data::Node& node) {
+        return node.id == 57 || node.title == "エンドロール";
+    }
+
     bool torld_special_boss(const story_data::Node& node, const std::string& player_name) {
         return story_difficulty_multiplier(player_name) > 1 && node.boss &&
                node.chapter == 6 && !node.scripted_lose;
@@ -112,6 +132,9 @@ namespace {
             // Stage 2 (Yukio) also needs 20+ drumroll hits.
             return node.id == 54 ? "高スコア＋連打20打以上＋ノルマクリア！"
                                  : "ラスボスより高スコア＋ノルマクリア！";
+        }
+        if (is_end_roll_node(node)) {
+            return "最後まで演奏しよう！";
         }
         // Every story battle also requires a norma (gauge) clear.
         return story_data::win_condition_label(node, story_difficulty_multiplier(player_name)) +
@@ -462,6 +485,13 @@ void StoryScreen::on_screen_start() {
     }
     current_bgm.clear();
     update_bgm();
+    if (auto_start_end_roll) {
+        // Straight from the final boss into the end roll: do not show
+        // the map / dialogue / panel in between.
+        fade_phase = FadePhase::None;
+        pending = Pending::None;
+        return;
+    }
     fade_phase = FadePhase::In;
     fade_start_ms = get_current_ms();
 }
@@ -474,7 +504,9 @@ void StoryScreen::advance_to(int next_id) {
             save.visited_nodes.end()) {
         save.visited_nodes.push_back(active_node);
     }
-    if (!replaying && from && from->id == 55) { // final chapter: data-reset dialogue
+    if (from && from->id == 55) { // final chapter: data-reset dialogue
+        // Even when node 55 was entered as a Debug free-map replay:
+        // replaying used to skip the exit, so the game did not close.
         // Final boss stage 2 win -> fake data reset (user request,
         // THERE IS NO GAME style): the game actually exits here.
         // On the next launch the story map looks brand new -- only
@@ -504,6 +536,18 @@ void StoryScreen::advance_to(int next_id) {
         std::find(save.visited_nodes.begin(), save.visited_nodes.end(), next_id) !=
             save.visited_nodes.end()) {
         next_id = from->next_alt;
+    }
+    if (!replaying && next_id == 55 && story_data::chapter().find(next_id)) {
+        // Straight into the data-reset dialogue after stage 2.
+        save.node = next_id;
+        save.chapter = story_data::chapter().find(next_id)->chapter;
+        selected_node = next_id;
+        active_node = next_id;
+        line_index = 0;
+        message.clear();
+        state = State::Dialogue;
+        story_data::store_save();
+        return;
     }
     const int from_id = active_node;
     active_node = NO_NODE;
@@ -691,6 +735,20 @@ void StoryScreen::apply_battle_result() {
             message += "　レベル" + std::to_string(save.level) + "になった！";
         }
         story_data::store_save();
+        if (!replaying && node->id == 56 &&
+            story_data::chapter().find(node->next) &&
+            is_end_roll_node(*story_data::chapter().find(node->next))) {
+            // Final boss beaten: straight into the end roll, with no
+            // win dialogue / map / condition panel in between.
+            save.node = node->next;
+            save.chapter = story_data::chapter().find(node->next)->chapter;
+            selected_node = node->next;
+            active_node = node->next;
+            state = State::Map;
+            auto_start_end_roll = true;
+            story_data::store_save();
+            return;
+        }
         if (!node->win_lines.empty()) {
             state = State::Dialogue;
             line_index = 0;
@@ -746,6 +804,7 @@ std::optional<Screens> StoryScreen::start_battle(const story_data::Node& node) {
     global_data.story_battle.boss = node.boss;
     global_data.story_battle.score_battle =
         node.boss && node.chapter == 6 && !node.scripted_lose;
+    global_data.story_battle.end_roll = is_end_roll_node(node);
     global_data.story_battle.difficulty_multiplier = story_difficulty_multiplier(player_name);
     global_data.story_battle.chapter = node.chapter;
     // Enemy HP is on the story damage scale (GOOD = 2), so the
@@ -767,13 +826,14 @@ std::optional<Screens> StoryScreen::start_battle(const story_data::Node& node) {
         // multiplier and milk do not apply). Draining it all is the
         // special ending.
         hp = 20000;
-    } else if (save.milk > 0 && !global_data.story_battle.score_battle) {
+    } else if (save.milk > 0 && !global_data.story_battle.score_battle &&
+               !global_data.story_battle.end_roll) {
         --save.milk;
         hp = hp * 4 / 5;
         story_data::store_save();
     }
-    if (global_data.story_battle.score_battle) {
-        hp = 1; // no enemy HP in the final boss score battle
+    if (global_data.story_battle.score_battle || global_data.story_battle.end_roll) {
+        hp = 1; // no enemy HP in the final boss score battle / end roll
     }
     global_data.story_battle.enemy_hp_max = hp;
     return on_screen_end(Screens::STORY_GAME);
@@ -827,6 +887,13 @@ std::optional<Screens> StoryScreen::update() {
     }
     if (hero) {
         hero->update(get_current_ms());
+    }
+    if (auto_start_end_roll) {
+        auto_start_end_roll = false;
+        if (const story_data::Node* node = story_data::chapter().find(active_node)) {
+            stop_bgm();
+            return start_battle(*node);
+        }
     }
     if (fade_phase != FadePhase::None) {
         constexpr double FADE_MS = 250.0;
@@ -1374,7 +1441,7 @@ void StoryScreen::draw_shop() {
 void StoryScreen::draw_branch() {
     const story_data::Node* node = current_node();
     draw_background(scene_background(node), "story/map_bg");
-    draw_image("story/calf", 540, 190, 200, 250);
+    draw_image("story/calf", 650, 190, 200, 250);
     draw_hero(430, 330, 1.0f, AnimIndex::DON_SELECT_LOOP);
     draw_story_text("どっちへ行く？", 0, 120, 42, Color::WHITE, true);
     if (node) {
@@ -1456,6 +1523,10 @@ void StoryScreen::draw_cleared() {
     draw_image("story/calf", 360, 210, 280, 400);
     draw_ground_shadow(850, 608, 300);
     draw_hero(850, 612, 1.2f, AnimIndex::DON_RESULT_FULL_LOOP);
+    if (const char* title = story_title_for_chapter(cleared); title[0] != '\0') {
+        draw_story_text(std::string("称号「") + title + "」を手に入れた！", 0, 448, 30,
+                        Color(255, 240, 180, 255), true);
+    }
     // Chapter-clear unlock: the boss song joins normal play
     // (unlock.json story condition for this chapter).
     if (goal && !goal->unlock_song.empty()) {
@@ -1518,6 +1589,7 @@ BattleGameScreen::Setup StoryGameScreen::battle_setup() const {
     setup.stage = global_data.story_battle.boss ? 2 : 1;
     setup.boss = global_data.story_battle.boss;
     setup.score_battle = global_data.story_battle.score_battle;
+    setup.end_roll = global_data.story_battle.end_roll;
     setup.boss_hp_max = std::max(1, global_data.story_battle.enemy_hp_max);
     setup.boss_hp = setup.boss_hp_max;
     const story_data::SaveData& save = story_data::save();
@@ -1531,6 +1603,14 @@ BattleGameScreen::Setup StoryGameScreen::battle_setup() const {
     // orbs, and nothing is submitted.
     setup.skill_slots = {0, 1, 2};
     setup.moves = 3;
+    if (setup.end_roll) {
+        // End roll: no special moves, no enemy / partner characters.
+        setup.skill_slots.clear();
+        setup.moves = 0;
+        setup.boss = false;
+        setup.story_enemy = "end_roll";
+        return setup;
+    }
     setup.story_enemy = global_data.story_battle.enemy == "黒い影" ||
                                 global_data.story_battle.enemy == "影の主人公"
                             ? "enemy_shadow"
@@ -1557,6 +1637,9 @@ void StoryGameScreen::on_battle_note(const Note& note, Judgments judgment) {
         ++ok_count;
     } else if (judgment == Judgments::BAD) {
         ++miss_count;
+    }
+    if (end_roll()) {
+        return; // credits only: no hit SE, no enemy heal
     }
     // enso_battle already plays its own hit/skill/boss SE through the
     // overlay; story adds only what it lacks, throttled so dense charts
@@ -1654,6 +1737,7 @@ void StoryGameScreen::create_players() {
 
 void StoryGameScreen::initialize_chart(const fs::path& song) {
     ended = false;
+    clock_held = false;
     good_count = 0;
     ok_count = 0;
     miss_count = 0;
@@ -1663,13 +1747,25 @@ void StoryGameScreen::initialize_chart(const fs::path& song) {
 
 void StoryGameScreen::on_screen_start() {
     BattleGameScreen::on_screen_start();
+    // Hold the chart clock until the transition fade has finished, so
+    // the song does not start before the fade (user report).
+    clock.pause(get_current_ms());
+    clock_held = true;
     tex.load_folders("story", {"story"}); // Moko / story enemy for the overlay
     load_story_sounds();
-    play_se(global_data.story_battle.boss ? "story_se_shadow" : "story_se_battle_start");
-    play_se(global_data.story_battle.boss ? "story_se_boss_voice" : "story_se_start_voice");
+    if (!end_roll()) {
+        play_se(global_data.story_battle.boss ? "story_se_shadow" : "story_se_battle_start");
+        play_se(global_data.story_battle.boss ? "story_se_boss_voice" : "story_se_start_voice");
+    }
 }
 
 std::optional<Screens> StoryGameScreen::update() {
+    if (clock_held && transition && transition->is_finished()) {
+        clock_held = false;
+        if (clock.is_paused()) {
+            clock.resume(get_current_ms());
+        }
+    }
     auto next = BattleGameScreen::update();
     // Enemy HP milestones: a knock at half, a heavier land at a quarter.
     const int hp = score_battle() ? 0 : boss_hp_value();
@@ -1730,15 +1826,20 @@ std::optional<Screens> StoryGameScreen::update() {
                 if (node->win_min_good >= 0) won = won && good_count >= story_data::effective_win_min_good(*node, mult);
             }
         }
-        // Every story battle also requires a norma (gauge) clear
-        // on top of its own win condition (user request).
-        const bool norma_clear =
-            !players.empty() && players[0]->gauge && players[0]->gauge->get_is_clear();
-        won = won && norma_clear;
+        if (end_roll()) {
+            won = true; // the credits cannot be failed
+        } else {
+            // Every story battle also requires a norma (gauge) clear
+            // on top of its own win condition (user request).
+            const bool norma_clear =
+                !players.empty() && players[0]->gauge && players[0]->gauge->get_is_clear();
+            won = won && norma_clear;
+        }
         global_data.story_battle.won = won;
         // The enso "battle power" number is granted as Cow coins instead.
         global_data.story_battle.power_coins =
-            score_battle() && players.size() > 1
+            end_roll() ? 0
+            : score_battle() && players.size() > 1
                 ? std::max(0, players[0]->get_score() - players[1]->get_score()) / 10000
                 : battle_power_value();
         global_data.story_battle.pending_result = true;
@@ -1747,6 +1848,9 @@ std::optional<Screens> StoryGameScreen::update() {
 }
 
 void StoryGameScreen::draw_battle_hud() {
+    if (end_roll()) {
+        return; // credits only: no HP / coin / condition HUD
+    }
     if (score_battle() && players.size() > 1) {
         // Final boss score battle: both scores, no HP / Cow coin counter.
         const int mine = players[0]->get_score();
@@ -1782,12 +1886,12 @@ void StoryGameScreen::draw_battle_hud() {
         if (hud_node && hud_node->scripted_lose) {
             // Prologue shadow: HP is hidden (gauge hidden in the
             // enso_battle overlay too).
-            draw_story_text(global_data.story_battle.enemy + "　HP ？？？", 545, 18, 26, Color::WHITE);
+            draw_story_text(global_data.story_battle.enemy + "　HP ？？？", 800, 18, 26, Color::WHITE);
         } else {
             draw_story_text(global_data.story_battle.enemy + "　HP " +
                                 std::to_string(std::max(0, boss_hp_value())) + " / " +
                                 std::to_string(boss_hp_max_value()),
-                            545, 18, 26, Color::WHITE);
+                            800, 18, 26, Color::WHITE);
         }
     }
     if (const story_data::Node* node = story_data::chapter().find(global_data.story_battle.node_id)) {
@@ -1808,6 +1912,117 @@ void StoryGameScreen::draw_battle_hud() {
                     " 連打" + std::to_string(roll_count) + "）";
             (void)mult;
         }
-        draw_story_text(cond, 545, 52, 22, Color(255, 240, 180, 255));
+        draw_story_text(cond, 800, 52, 22, Color(255, 240, 180, 255));
+    }
+}
+
+void StoryGameScreen::draw_players() {
+    if (!end_roll() || players.empty()) {
+        GameScreen::draw_players();
+        return;
+    }
+    // End roll: the play lane sits on the bottom side (the 2P lane
+    // position), leaving the upper half for backgrounds + credits.
+    players[0]->draw(clock.position(), 0, tex.get_skin_config(SC::GAME_P2_Y)->y);
+}
+
+void StoryGameScreen::draw_battle_back() {
+    if (!end_roll() || players.empty()) {
+        return;
+    }
+    const float s = scale();
+    const double end_ms = std::max(1.0, players[0]->end_time);
+    const double progress = std::clamp(clock.position() / end_ms, 0.0, 1.0);
+
+    // Backgrounds change above the lane as the credits roll: one
+    // chapter scene after another, crossfading between them.
+    static const char* BACKGROUNDS[] = {
+        "story/map_bg",                 // chapter 1 pasture
+        "story/dialogue_bg_ch2_forest", // chapter 2 silence forest
+        "story/map_bg_ch3",             // chapter 3 port
+        "story/dialogue_bg_ch4",        // chapter 4 ruins
+        "story/map_bg_ch5",             // chapter 5 sky fortress
+        "story/dialogue_bg_final",      // final chapter iceberg
+        "story/map_bg_final",           // final chapter map
+    };
+    constexpr int BG_COUNT = static_cast<int>(sizeof(BACKGROUNDS) / sizeof(BACKGROUNDS[0]));
+    const double seg = progress * (BG_COUNT - 1);
+    const int index = std::min(BG_COUNT - 2, static_cast<int>(seg));
+    const double frac = seg - index;
+    const double fade = std::clamp((frac - 0.72) / 0.28, 0.0, 1.0);
+    auto draw_bg = [&](const char* name, double alpha) {
+        if (alpha <= 0.0 || !tex.has_texture(name)) {
+            return;
+        }
+        TextureObject* obj = tex.get_texture(name);
+        if (!obj || obj->width <= 0 || obj->height <= 0) {
+            return;
+        }
+        const float img_scale = (1280.0f * s) / static_cast<float>(obj->width);
+        tex.draw_texture(obj, {.scale = img_scale,
+                               .x = 0,
+                               .y = 0,
+                               .x2 = 0,
+                               .y2 = 720.0f * s - static_cast<float>(obj->height) * img_scale,
+                               .fade = alpha});
+    };
+    draw_bg(BACKGROUNDS[index], 1.0);
+    draw_bg(BACKGROUNDS[index + 1], fade);
+
+    // Dark veil over the credit area (above the bottom lane) so the
+    // text stays readable on bright art.
+    constexpr float LANE_TOP = 360.0f; // GAME_P2_Y in the skin config
+    draw_rectangle(Rect{0, 0, static_cast<float>(tex.screen_width), LANE_TOP * s},
+                   Color(10, 10, 25, 115));
+
+    struct CreditLine {
+        const char* text;
+        int size;
+        float gap; // space before the next line
+    };
+    static const CreditLine CREDITS[] = {
+        {"CowTaiko ストーリーモード", 44, 92},
+        {"エンドロール", 34, 96},
+        {"主人公", 26, 48},
+        {"どんちゃん", 34, 84},
+        {"相棒", 26, 48},
+        {"モコ", 34, 84},
+        {"モーランドのみんな", 26, 48},
+        {"モー村長", 32, 56},
+        {"ウシオ", 32, 56},
+        {"村のみんな", 32, 56},
+        {"子牛保育園のみんな", 32, 84},
+        {"音奪軍団", 26, 48},
+        {"ムート", 32, 56},
+        {"グルモー将軍", 32, 56},
+        {"ノイズ子爵", 32, 56},
+        {"バッスル参謀", 32, 56},
+        {"ミュート伯爵", 32, 56},
+        {"影の主人公", 32, 84},
+        {"旅の記録", 26, 48},
+        {"プロローグ", 30, 52},
+        {"第1章", 30, 52},
+        {"第2章 眠る子牛たち", 30, 52},
+        {"第3章 消えた汽笛の港", 30, 52},
+        {"第4章 無音遺跡と古い太鼓", 30, 52},
+        {"第5章 天空牧場の軍団本部", 30, 52},
+        {"最終章 無音の塔", 30, 84},
+        {"エンドロール曲", 26, 48},
+        {"黙ってロックをやれって言ってんの！", 32, 96},
+        {"音は奪うものじゃない", 36, 64},
+        {"分け合うものだ", 36, 110},
+        {"Thank you for playing!", 40, 80},
+    };
+    float total = 0.0f;
+    for (const CreditLine& line : CREDITS) {
+        total += line.gap;
+    }
+    // Scroll upward through the area above the lane, timed to the song.
+    float y = static_cast<float>(LANE_TOP + 30.0 - progress * (total + LANE_TOP + 90.0));
+    for (const CreditLine& line : CREDITS) {
+        if (y > -70.0f && y < LANE_TOP - 8.0f) {
+            draw_story_text(line.text, 0, y, line.size, Color::WHITE, true);
+        }
+        y += line.gap;
     }
 }

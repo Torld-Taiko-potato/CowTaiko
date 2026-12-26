@@ -1895,7 +1895,7 @@ bool Player::chara_at_balloon() const {
 }
 
 void Player::draw_lane_cover(float y) {
-    if (!stage_chara && !chara_at_balloon()) {
+    if (!hide_chara && !stage_chara && !chara_at_balloon()) {
         if (is_2p) {
             auto [cx, cy] = tex.chara_xy("game_p2");
             chara->draw(cx, y + cy, 1.0f);
@@ -2032,7 +2032,7 @@ void Player::draw_overlays(float y) {
             nameplate.draw(nx, y + ny);
         }
     }
-    if (chara_at_balloon()) {
+    if (!hide_chara && chara_at_balloon()) {
         float rig_2p_y = 0.0f;
         if (is_2p) {
             if (const SkinInfo* p2 = tex.get_skin_config(SC::GAME_BALLOON_COUNTER_2P_OFFSET)) {

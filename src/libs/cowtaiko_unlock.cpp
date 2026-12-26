@@ -623,12 +623,13 @@ namespace cowtaiko {
         return check_titles(today_string());
     }
 
-    void record_story_clear(int chapter) {
+    std::vector<std::string> record_story_clear(int chapter) {
         if (chapter > 0 && !std::ranges::contains(g_player.story_clears, chapter)) {
             g_player.story_clears.push_back(chapter);
             unlock_save_player_data();
             log_line("CowTaiko unlock: story chapter " + std::to_string(chapter) + " clear recorded");
         }
+        return check_titles(today_string());
     }
 
     std::optional<GrantInfo> take_last_grant() {

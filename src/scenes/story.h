@@ -54,6 +54,7 @@ private:
     int choice = 0;
     int cleared_node = NO_NODE; // goal node shown on the cleared screen
     int shop_index = 0;
+    bool auto_start_end_roll = false; // final boss stage 3 win -> end roll battle at once
     std::string message;
     std::string player_name;
     // The protagonist is Don-chan from the skin's existing Chara3D assets
@@ -98,6 +99,7 @@ public:
 class StoryGameScreen : public BattleGameScreen {
 private:
     bool ended = false;
+    bool clock_held = false; // chart clock held until the transition fade finishes
     int good_count = 0;
     int ok_count = 0;
     int miss_count = 0;
@@ -110,6 +112,7 @@ private:
     AIBrain ai_brain;
     std::mt19937 ai_rng{std::random_device{}()};
     bool score_battle() const { return global_data.story_battle.score_battle; }
+    bool end_roll() const { return global_data.story_battle.end_roll; }
 
 protected:
     Screens select_screen() const override { return Screens::STORY; }
@@ -119,6 +122,8 @@ protected:
     bool records_battle() const override { return false; }
     void on_battle_note(const Note& note, Judgments judgment) override;
     void draw_battle_hud() override;
+    void draw_battle_back() override;
+    void draw_players() override;
     void create_players() override;
     void release_chart_resources() override { parser_2p.reset(); }
 

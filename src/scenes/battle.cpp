@@ -219,6 +219,7 @@ void BattleGameScreen::start_battle() {
     story_background = setup.story_background;
     skill_damage = setup.skill_damage;
     score_battle = setup.score_battle;
+    end_roll = setup.end_roll;
     ended = false;
     boss_hp = setup.boss_hp;
     field.clear();
@@ -260,7 +261,13 @@ void BattleGameScreen::apply_overlay_layout() {
     player.skip_ending_anim = true;
     player.hide_score_counter = true;
     player.hide_judgment = true;
-    player.use_lane_cover(global_data.player_num == PlayerNum::P2 ? "battle_2p_lane_cover" : "battle_1p_lane_cover");
+    player.use_lane_cover(end_roll || global_data.player_num == PlayerNum::P2 ? "battle_2p_lane_cover" : "battle_1p_lane_cover");
+    if (end_roll) {
+        // End roll: lane on the bottom side, no characters at all.
+        player.hide_chara = true;
+        player.hide_lane_badges();
+        player.hide_puchi();
+    }
     player.rainbow_arc = true;
     player.fade_arc = true;
     player.place_chara_on_stage(0.0f, 0.0f);
@@ -329,7 +336,9 @@ void BattleGameScreen::on_note(const Note& note, Judgments judgment) {
     BattleHit hit;
     bool story_hit = false;
     if (!story_enemy.empty()) {
-        if (score_battle) {
+        if (end_roll) {
+            // End roll: notes are played, nothing is damaged.
+        } else if (score_battle) {
             // Final boss score battle: notes score, they do not damage.
             story_hit = judgment != Judgments::BAD;
         } else if (judgment != Judgments::BAD) {
@@ -407,8 +416,8 @@ void BattleGameScreen::update_battle() {
     const int rolls = players[0]->result().drumroll;
     for (; rolls_seen < rolls; ++rolls_seen) {
         int damage;
-        if (score_battle) {
-            damage = 0; // rolls score; no HP damage in the final boss battle
+        if (score_battle || end_roll) {
+            damage = 0; // rolls score; no HP damage in the final boss battle / end roll
         } else if (story_enemy.empty()) {
             damage = battle_roll_damage(attack, rng);
         } else if (boss_hp_max >= 10000) {
@@ -487,12 +496,15 @@ void BattleGameScreen::draw() {
     clear_background(Color::BLACK);
     const double ms = get_current_ms();
     overlay->draw_back(ms);
+    draw_battle_back();
 
-    static constexpr float CHARA_X = 330.0f;
-    static constexpr float CHARA_Y = 640.0f;
-    players[0]->move_stage_chara(CHARA_X * tex.screen_scale, CHARA_Y * tex.screen_scale);
-    players[0]->draw_stage_chara();
-    overlay->draw_cutin(ms);
+    if (!end_roll) {
+        static constexpr float CHARA_X = 330.0f;
+        static constexpr float CHARA_Y = 640.0f;
+        players[0]->move_stage_chara(CHARA_X * tex.screen_scale, CHARA_Y * tex.screen_scale);
+        players[0]->draw_stage_chara();
+        overlay->draw_cutin(ms);
+    }
 
     draw_players();
     draw_battle_hud();
@@ -501,7 +513,7 @@ void BattleGameScreen::draw() {
     for (auto& player : players) {
         player->draw_arcs();
     }
-    draw_overlay();
+    draw_overlay(!end_roll);
 }
 
 void BattleResultScreen::on_screen_start() {
