@@ -112,7 +112,11 @@ namespace cowtaiko::story {
     // deterministic chart. Returns empty when nothing playable was found.
     fs::path resolve_song(const Node& node, const std::vector<fs::path>& library_roots);
 
-    // Panel text for a battle node's win condition (win_label wins).
-    std::string win_condition_label(const Node& node);
+    // Effective win thresholds under a difficulty multiplier (easter
+    // egg x2): GOOD needed scales up, the miss allowance scales down.
+    int effective_win_min_good(const Node& node, int difficulty_multiplier);
+    int effective_win_max_miss(const Node& node, int difficulty_multiplier);
+    // Panel text for a battle node's win condition (win_label wins at x1).
+    std::string win_condition_label(const Node& node, int difficulty_multiplier = 1);
 
 } // namespace cowtaiko::story

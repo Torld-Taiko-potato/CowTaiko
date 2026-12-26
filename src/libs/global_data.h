@@ -123,6 +123,7 @@ struct StoryBattleSession {
     std::string enemy;
     bool boss = false;
     int enemy_hp_max = 1;
+    int difficulty_multiplier = 1; // easter egg: 2 for a specific player name
     int power_coins = 0; // battle-power value, granted as Cow coins
 };
 

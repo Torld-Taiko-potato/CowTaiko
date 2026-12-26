@@ -469,21 +469,31 @@ namespace cowtaiko::story {
         return charts[index];
     }
 
-    std::string win_condition_label(const Node& node) {
-        if (!node.win_label.empty()) {
+    int effective_win_min_good(const Node& node, int difficulty_multiplier) {
+        return node.win_min_good < 0 ? -1
+                                     : node.win_min_good * std::max(1, difficulty_multiplier);
+    }
+
+    int effective_win_max_miss(const Node& node, int difficulty_multiplier) {
+        return node.win_max_miss < 0 ? -1
+                                     : node.win_max_miss / std::max(1, difficulty_multiplier);
+    }
+
+    std::string win_condition_label(const Node& node, int difficulty_multiplier) {
+        if (!node.win_label.empty() && difficulty_multiplier <= 1) {
             return node.win_label;
         }
         if (node.win_type == "lose" || node.scripted_lose) {
             return "？？？";
         }
         if (node.win_type == "good" && node.win_min_good >= 0) {
-            return "良を" + std::to_string(node.win_min_good) + "個以上出して完奏！";
+            return "良を" + std::to_string(effective_win_min_good(node, difficulty_multiplier)) + "個以上出して完奏！";
         }
         if (node.win_type == "hp_good" && node.win_min_good >= 0) {
-            return "敵のHPを0にして、良を" + std::to_string(node.win_min_good) + "個以上出して完奏！";
+            return "敵のHPを0にして、良を" + std::to_string(effective_win_min_good(node, difficulty_multiplier)) + "個以上出して完奏！";
         }
         if (node.win_type == "hp_miss" && node.win_max_miss >= 0) {
-            return "敵のHPを0にして、不可" + std::to_string(node.win_max_miss) + "以下で完奏！";
+            return "敵のHPを0にして、不可" + std::to_string(effective_win_max_miss(node, difficulty_multiplier)) + "以下で完奏！";
         }
         return "敵のHPを0にして完奏！";
     }

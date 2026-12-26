@@ -20,6 +20,13 @@ namespace {
         return tex.screen_height / 720.0f;
     }
 
+    // Easter egg: this player name doubles enemy HP and win
+    // conditions in story battles.
+    int story_difficulty_multiplier(const std::string& player_name) {
+        return player_name == "と～るど！" ||
+               player_name == "と〜るど！" ? 2 : 1;
+    }
+
     void draw_story_text(const std::string& text, float x, float y, int size, Color color, bool center = false) {
         const float s = scale();
         const int font_size = static_cast<int>(size * s);
@@ -287,6 +294,7 @@ void StoryScreen::advance_to(int next_id) {
         state = State::Cleared;
         play_se("story_se_cleared");
         play_se("story_se_crown");
+        play_se("story_se_get");
     } else {
         save.node = next_id;
         selected_node = next_id;
@@ -343,6 +351,7 @@ std::optional<Screens> StoryScreen::run_pending() {
         state = State::Cleared;
         play_se("story_se_cleared");
         play_se("story_se_crown");
+        play_se("story_se_get");
         break;
     case Pending::ExitEntry:
         stop_bgm();
@@ -479,9 +488,10 @@ std::optional<Screens> StoryScreen::start_battle(const story_data::Node& node) {
     global_data.story_battle.node_id = node.id;
     global_data.story_battle.enemy = node.enemy;
     global_data.story_battle.boss = node.boss;
+    global_data.story_battle.difficulty_multiplier = story_difficulty_multiplier(player_name);
     // Enemy HP is on the story damage scale (GOOD = 2), so the
     // displayed damage is exactly what comes off the HP bar.
-    int hp = node.enemy_hp;
+    int hp = node.enemy_hp * global_data.story_battle.difficulty_multiplier;
     story_data::SaveData& save = story_data::save();
     if (save.milk > 0) {
         --save.milk;
@@ -866,7 +876,8 @@ void StoryScreen::draw_battle_intro() {
     }
     draw_story_text(diff, 0, 312, 30, Color(110, 90, 70, 255), true);
     draw_panel(350, 372, 580, 76, node->boss ? Color(200, 40, 40, 255) : Color(240, 130, 30, 255));
-    draw_story_text(story_data::win_condition_label(*node), 0, 392, 34, Color::WHITE, true);
+    draw_story_text(story_data::win_condition_label(*node, story_difficulty_multiplier(player_name)),
+                    0, 392, 34, Color::WHITE, true);
     draw_story_text("報酬：EXP+" + std::to_string(node->exp_reward) + "　Cowコイン+" +
                         std::to_string(node->coin_reward),
                     0, 478, 26, Color(110, 90, 70, 255), true);
@@ -961,6 +972,13 @@ void StoryScreen::draw_cleared() {
     draw_image("story/calf", 360, 210, 280, 400);
     draw_ground_shadow(850, 608, 300);
     draw_hero(850, 612, 1.2f, AnimIndex::DON_RESULT_FULL_LOOP);
+    // Chapter-clear unlock: the boss song joins normal play
+    // (unlock.json story condition, chapter 1).
+    draw_panel(240, 492, 800, 118, Color(255, 190, 60, 240));
+    draw_story_text("演奏ゲームで遊べる楽曲が増えたドン！", 0, 510, 32,
+                    Color(50, 40, 35, 255), true);
+    draw_story_text("ハッピーシンセサイザ (Cover)", 0, 554, 38,
+                    Color(200, 40, 40, 255), true);
     draw_story_text("ドンでエントリーへ戻る", 0, 652, 26, Color::WHITE, true);
     draw_hud();
 }
@@ -1100,11 +1118,14 @@ std::optional<Screens> StoryGameScreen::update() {
             if (node->scripted_lose || node->win_type == "lose") {
                 won = false; // prologue tutorial: a scripted loss
             } else if (node->win_type == "good") {
-                won = good_count >= node->win_min_good;
+                won = good_count >= story_data::effective_win_min_good(
+                                *node, global_data.story_battle.difficulty_multiplier);
             } else if (node->win_type == "hp_good") {
-                won = won && good_count >= node->win_min_good;
+                won = won && good_count >= story_data::effective_win_min_good(
+                                   *node, global_data.story_battle.difficulty_multiplier);
             } else if (node->win_type == "hp_miss") {
-                won = won && miss_count <= node->win_max_miss;
+                won = won && miss_count <= story_data::effective_win_max_miss(
+                                   *node, global_data.story_battle.difficulty_multiplier);
             }
         }
         global_data.story_battle.won = won;
@@ -1130,9 +1151,11 @@ void StoryGameScreen::draw_battle_hud() {
                   std::to_string(boss_hp_max_value()),
               545, 18, 26, Color::WHITE);
     if (const story_data::Node* node = story_data::chapter().find(global_data.story_battle.node_id)) {
-        std::string cond = story_data::win_condition_label(*node);
+        std::string cond = story_data::win_condition_label(
+            *node, global_data.story_battle.difficulty_multiplier);
         if (node->win_type == "good" || node->win_type == "hp_good") {
-            cond += "（良 " + std::to_string(good_count) + " / " + std::to_string(node->win_min_good) + "）";
+            cond += "（良 " + std::to_string(good_count) + " / " + std::to_string(story_data::effective_win_min_good(
+                               *node, global_data.story_battle.difficulty_multiplier)) + "）";
         }
         draw_story_text(cond, 545, 52, 22, Color(255, 240, 180, 255));
     }
