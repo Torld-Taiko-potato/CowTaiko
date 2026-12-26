@@ -27,23 +27,26 @@ namespace {
                player_name == "と〜るど！" ? 2 : 1;
     }
 
-    // Same name easter egg, boss songs: only one boss song is
-    // special. Chapters 1-5 keep their creative boss charts and
-    // normal conditions; the final chapter boss as a whole (all
-    // three stages) is swapped to one official chart, Xa on oni
-    // (omote), under a strict exam (miss 0, OK 2 or fewer).
+    // Same name easter egg: chapters 1-5 keep their creative boss
+    // charts and normal conditions. The final chapter boss keeps
+    // its three specified charts, but under a strict exam (miss 0,
+    // OK 2 or fewer); the song after it (the end roll) is swapped
+    // to the official chart 以後別做朋友 The Distance of Love on oni (omote).
     bool torld_special_boss(const story_data::Node& node, const std::string& player_name) {
         return story_difficulty_multiplier(player_name) > 1 && node.boss &&
                node.chapter == 6 && !node.scripted_lose;
     }
 
-    std::string torld_boss_song_override(const story_data::Node& node,
-                                         const std::string& player_name) {
-        if (story_difficulty_multiplier(player_name) <= 1 || !node.boss) {
+    // End-roll song override for the name easter egg: the final
+    // chapter's end-roll node (not a boss) fields the official
+    // chart instead of its usual creative one.
+    std::string torld_endroll_song_override(const story_data::Node& node,
+                                            const std::string& player_name) {
+        if (story_difficulty_multiplier(player_name) <= 1 || node.boss) {
             return {};
         }
-        if (node.chapter == 6) {
-            return "cowtaiko/story-songs/Xa/Xa.tja";
+        if (node.chapter == 6 && node.title == "エンドロール") {
+            return "cowtaiko/story-songs/The Distance of Love/The Distance of Love.tja";
         }
         return {};
     }
@@ -53,7 +56,7 @@ namespace {
     fs::path effective_battle_song(const story_data::Node& node,
                                    const std::string& player_name, int& difficulty) {
         difficulty = node.difficulty;
-        const std::string override_song = torld_boss_song_override(node, player_name);
+        const std::string override_song = torld_endroll_song_override(node, player_name);
         if (!override_song.empty()) {
             difficulty = 3; // oni (omote)
             story_data::Node swapped = node;
@@ -1143,7 +1146,7 @@ void StoryScreen::draw_battle_intro() {
     draw_story_text(intro_song_title.empty() ? std::string("？？？") : intro_song_title, 0, 246, 46,
                     Color(50, 40, 35, 255), true);
     std::string diff = difficulty_label(
-        torld_boss_song_override(*node, player_name).empty() ? node->difficulty : 3);
+        torld_endroll_song_override(*node, player_name).empty() ? node->difficulty : 3);
     if (intro_song_level > 0) {
         diff += "　★" + std::to_string(intro_song_level);
     }
