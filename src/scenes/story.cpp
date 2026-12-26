@@ -27,14 +27,14 @@ namespace {
                player_name == "と〜るど！" ? 2 : 1;
     }
 
-    // Same name easter egg, boss songs: only the first (chapter 1)
-    // boss keeps its special creative chart, under a strict exam
-    // (miss 0, OK 2 or fewer). Every later chapter boss (2-5) is
-    // swapped to an official chart on oni (omote). The final
-    // chapter's three-stage boss keeps its specified charts.
+    // Same name easter egg, boss songs: only one boss song is
+    // special. Chapters 1-5 keep their creative boss charts and
+    // normal conditions; the final chapter boss as a whole (all
+    // three stages) is swapped to one official chart, Xa on oni
+    // (omote), under a strict exam (miss 0, OK 2 or fewer).
     bool torld_special_boss(const story_data::Node& node, const std::string& player_name) {
         return story_difficulty_multiplier(player_name) > 1 && node.boss &&
-               node.chapter == 1 && !node.scripted_lose;
+               node.chapter == 6 && !node.scripted_lose;
     }
 
     std::string torld_boss_song_override(const story_data::Node& node,
@@ -42,13 +42,10 @@ namespace {
         if (story_difficulty_multiplier(player_name) <= 1 || !node.boss) {
             return {};
         }
-        switch (node.chapter) {
-        case 2: return "cowtaiko/story-songs/Xa/Xa.tja";
-        case 3: return "cowtaiko/story-songs/Saitama 2000/Saitama 2000.tja";
-        case 4: return "cowtaiko/story-songs/Black Rose Apostle/Black Rose Apostle.tja";
-        case 5: return "cowtaiko/story-songs/White Rose Insanity/White Rose Insanity.tja";
-        default: return {};
+        if (node.chapter == 6) {
+            return "cowtaiko/story-songs/Xa/Xa.tja";
         }
+        return {};
     }
 
     // The chart/difficulty actually fielded for a battle node,
@@ -1444,7 +1441,7 @@ std::optional<Screens> StoryGameScreen::update() {
         if (const story_data::Node* node =
                 story_data::chapter().find(global_data.story_battle.node_id)) {
             if (global_data.story_battle.difficulty_multiplier > 1 && node->boss &&
-                node->chapter == 1 && !node->scripted_lose) {
+                node->chapter == 6 && !node->scripted_lose) {
                 // Torld-name special boss exam: miss 0, OK 2 or fewer.
                 won = miss_count == 0 && ok_count <= 2;
             } else if (node->scripted_lose || node->win_type == "lose") {
@@ -1508,7 +1505,7 @@ void StoryGameScreen::draw_battle_hud() {
     if (const story_data::Node* node = story_data::chapter().find(global_data.story_battle.node_id)) {
         std::string cond =
             global_data.story_battle.difficulty_multiplier > 1 && node->boss &&
-                    node->chapter == 1 && !node->scripted_lose
+                    node->chapter == 6 && !node->scripted_lose
                 ? "不可0・可2以下で完奏！（可" + std::to_string(ok_count) + " 不可" +
                       std::to_string(miss_count) + "）"
                 : story_data::win_condition_label(
