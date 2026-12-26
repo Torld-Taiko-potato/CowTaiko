@@ -1194,7 +1194,7 @@
           "difficulty": 3,
           "exp": 160,
           "coins": 140,
-          "song": "cowtaiko/story-songs/Tsugaru Kaikyou Fuyugeshiki/Tsugaru Kaikyou Fuyugeshiki.tja",
+          "song": "cowtaiko/story-songs/Toccata and Fugue and Rock/Toccata and Fugue and Rock.tja",
           "winCondition": {
             "type": "hp"
           },
@@ -1243,7 +1243,7 @@
           "difficulty": 3,
           "exp": 170,
           "coins": 150,
-          "song": "cowtaiko/story-songs/A Cruel Angels Thesis/A Cruel Angels Thesis New Audio.tja",
+          "song": "cowtaiko/story-songs/Fallen Angel/Fallen Angel.tja",
           "winCondition": {
             "type": "hp"
           },
@@ -1300,7 +1300,7 @@
           "difficulty": 3,
           "exp": 190,
           "coins": 170,
-          "song": "cowtaiko/story-songs/Gurenge/Gurenge.tja",
+          "song": "cowtaiko/story-songs/Xa/Xa.tja",
           "winCondition": {
             "type": "hp"
           },
@@ -1490,7 +1490,7 @@
           "difficulty": 3,
           "exp": 220,
           "coins": 200,
-          "song": "cowtaiko/story-songs/Senbonzakura/Senbonzakura.tja",
+          "song": "cowtaiko/story-songs/Haya Saitama 2000/Haya Saitama 2000.tja",
           "winCondition": {
             "type": "hp"
           },
@@ -1539,7 +1539,7 @@
           "difficulty": 3,
           "exp": 280,
           "coins": 280,
-          "song": "cowtaiko/story-songs/Charles/Charles.tja",
+          "song": "cowtaiko/story-songs/Red Rose Evangel/Red Rose Evangel.tja",
           "winCondition": {
             "type": "hp"
           },
@@ -1592,7 +1592,7 @@
           "difficulty": 3,
           "exp": 300,
           "coins": 300,
-          "song": "cowtaiko/story-songs/Melt/Melt.tja",
+          "song": "cowtaiko/story-songs/Donkama 2000/Donkama 2000.tja",
           "winCondition": {
             "type": "hp"
           },
@@ -1782,7 +1782,7 @@
           "difficulty": 3,
           "exp": 320,
           "coins": 320,
-          "song": "cowtaiko/story-songs/White Rose Insanity/White Rose Insanity.tja",
+          "song": "cowtaiko/story-songs/Purple Rose Fusion/Purple Rose Fusion.tja",
           "winCondition": {
             "type": "hp"
           },

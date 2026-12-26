@@ -92,6 +92,8 @@ public:
 // global_data.story_battle; the result screen is the story map itself.
 class StoryGameScreen : public BattleGameScreen {
 private:
+    // Don-chan under the special-move gauge (replaces Amitie).
+    std::unique_ptr<Chara3D> hero;
     bool ended = false;
     int good_count = 0;
     int ok_count = 0;

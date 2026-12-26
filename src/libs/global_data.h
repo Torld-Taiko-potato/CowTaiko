@@ -125,6 +125,8 @@ struct StoryBattleSession {
     int enemy_hp_max = 1;
     int difficulty_multiplier = 1; // easter egg: 2 for a specific player name
     int power_coins = 0; // battle-power value, granted as Cow coins
+    bool debug_auto_play = false; // Debug builds only: temporary story auto (F8); ignored in Release
+    int chapter = 1; // story chapter of the current battle (HP / damage scaling)
 };
 
 struct CreditSession {

@@ -206,6 +206,7 @@ void BattleGameScreen::start_battle() {
     skill_notes = 0;
     skills_fired = 0;
     rolls_seen = 0;
+    story_damage_carry = 0;
     chests = 0;
     orb_chests = 0;
     kills = 0;
@@ -310,24 +311,55 @@ void BattleGameScreen::on_note(const Note& note, Judgments judgment) {
         return;
     }
     on_battle_note(note, judgment);
-    // Story battles use their own weakened damage formula instead of the
-    // enso one: GOOD 2 / OK 1, big notes +2, plus the level/bachi bonus
-    // carried in `attack`. The displayed number is this exact damage.
+    // Story battles use their own damage formula instead of the enso
+    // one, scaled by the chart's note count (user request): charts
+    // with many notes deal less per note, sparse charts deal more,
+    // so a full GOOD combo totals roughly the enemy HP (a little
+    // over in early chapters, under it later, where big notes /
+    // rolls / special moves / level bonus make up the rest).
+    // Fractional damage is carried over; the displayed number is
+    // the exact integer damage dealt by that note.
     BattleHit hit;
+    bool story_hit = false;
     if (!story_enemy.empty()) {
         if (judgment != Judgments::BAD) {
+            story_hit = true;
             const bool big = note.type == NoteType::DON_L || note.type == NoteType::KAT_L;
-            hit.damage = (judgment == Judgments::GOOD ? 2 : 1) + (big ? 2 : 0) + attack;
+            double raw;
+            if (boss_hp_max >= 10000) {
+                // Prologue shadow (hidden HP 20000): keep the old
+                // fixed damage so it stays practically undrainable.
+                raw = (judgment == Judgments::GOOD ? 2 : 1) + (big ? 2 : 0) + attack;
+            } else {
+                const int notes = players.empty() ? 0 : players[0]->judge_gauge_notes();
+                const int chapter = global_data.story_battle.chapter;
+                const double ratio = chapter <= 1 ? 1.30
+                                     : chapter == 2 ? 1.25
+                                     : chapter == 3 ? 1.20
+                                     : chapter == 4 ? 1.10
+                                     : chapter == 5 ? 1.00
+                                                    : 0.90;
+                const double good = notes > 0
+                                        ? boss_hp_max * ratio / notes
+                                        : 2.0;
+                raw = (judgment == Judgments::GOOD ? good : good / 2) +
+                      (big ? good : 0) + attack * good * 0.1;
+            }
+            story_damage_carry += raw;
+            hit.damage = static_cast<int>(story_damage_carry);
+            story_damage_carry -= hit.damage;
         }
     } else {
         hit = battle_note_damage(attack, judgment, rng);
     }
-    if (hit.damage == 0) {
+    if (hit.damage == 0 && !story_hit) {
         return;
     }
-    deal(hit.damage);
+    if (hit.damage > 0) {
+        deal(hit.damage);
+    }
     const double now = get_current_ms();
-    if (overlay_active()) {
+    if (overlay_active() && hit.damage > 0) {
         const bool kat = note.type == NoteType::KAT || note.type == NoteType::KAT_L;
         const bool big = note.type == NoteType::DON_L || note.type == NoteType::KAT_L;
         overlay->hit(now, hit.damage, judgment == Judgments::GOOD, hit.critical, kat, big);
@@ -362,9 +394,21 @@ void BattleGameScreen::update_battle() {
     const double now = get_current_ms();
     const int rolls = players[0]->result().drumroll;
     for (; rolls_seen < rolls; ++rolls_seen) {
-        const int damage = story_enemy.empty() ? battle_roll_damage(attack, rng) : 1;
-        deal(damage);
-        if (overlay_active()) {
+        int damage;
+        if (story_enemy.empty()) {
+            damage = battle_roll_damage(attack, rng);
+        } else if (boss_hp_max >= 10000) {
+            damage = 1;
+        } else {
+            const int notes = players.empty() ? 0 : players[0]->judge_gauge_notes();
+            story_damage_carry += notes > 0 ? 200.0 / notes : 1.0;
+            damage = static_cast<int>(story_damage_carry);
+            story_damage_carry -= damage;
+        }
+        if (damage > 0) {
+            deal(damage);
+        }
+        if (overlay_active() && damage > 0) {
             overlay->roll_hit(now, damage);
         }
     }

@@ -22,6 +22,17 @@ namespace {
 
     // Easter egg: this player name doubles enemy HP and win
     // conditions in story battles.
+    // Debug builds only (NDEBUG undefined, same rule as the save
+    // tamper guard): free map movement to locked stages and a
+    // temporary auto-play toggle. Release builds compile both out,
+    // so normal play cannot open modifiers / auto in story.
+    constexpr bool STORY_DEBUG =
+#ifndef NDEBUG
+        true;
+#else
+        false;
+#endif
+
     int story_difficulty_multiplier(const std::string& player_name) {
         return player_name == "と～るど！" ||
                player_name == "と〜るど！" ? 2 : 1;
@@ -69,12 +80,35 @@ namespace {
         return story_data::resolve_song(node, cowtaiko::library_paths(*global_data.config));
     }
 
+    // Dialogue lines actually shown. Under the Torld name, entering
+    // the final boss (stage 1, node 53) opens with a special line
+    // from the shadow protagonist about the special chart picked
+    // for the player (user request).
+    std::vector<story_data::DialogueLine> effective_dialogue_lines(
+        const story_data::Node& node, bool win_dialogue,
+        const std::string& player_name) {
+        std::vector<story_data::DialogueLine> lines =
+            win_dialogue ? node.win_lines : node.lines;
+        if (!win_dialogue && node.id == 53 &&
+            story_difficulty_multiplier(player_name) > 1) {
+            const std::vector<story_data::DialogueLine> special = {
+                {"影の主人公", "お前にはふつーのバトルじゃものたりないよな"},
+                {"影の主人公", "だからお前のためにトクベツな曲を選んだぜ"},
+                {"影の主人公", "以後別做朋友……不可0、可2以下で来い"},
+            };
+            lines.insert(lines.begin(), special.begin(), special.end());
+        }
+        return lines;
+    }
+
     std::string effective_win_label(const story_data::Node& node,
                                     const std::string& player_name) {
         if (torld_special_boss(node, player_name)) {
-            return "不可0・可2以下で完奏！";
+            return "不可0・可2以下＋ノルマクリアで完奏！";
         }
-        return story_data::win_condition_label(node, story_difficulty_multiplier(player_name));
+        // Every story battle also requires a norma (gauge) clear.
+        return story_data::win_condition_label(node, story_difficulty_multiplier(player_name)) +
+               "＋ノルマクリア";
     }
 
     void draw_story_text(const std::string& text, float x, float y, int size, Color color, bool center = false) {
@@ -184,19 +218,70 @@ namespace {
                                Color(20, 60, 20, 110));
     }
 
+    enum class ShopKind { Milk, Charm, Attack, Exp, Coin };
     struct ShopItem {
         const char* name;
         const char* desc;
+        const char* merchant_line;
         int price;
+        ShopKind kind;
+        int amount = 1;
     };
-    constexpr ShopItem SHOP_ITEMS[] = {
-        {"温かいミルク", "次のバトルで敵HPが20%減る", 10},
-        {"牛鈴のお守り", "ミス時の敵HP回復を1/5で防ぐ", 100},
-        {"太鼓のバチ強化", "攻撃力アップ（永続）", 50},
-        {"経験のお守り", "EXPアップ（永続）", 40},
-        {"コインのお守り", "Cowコイン報酬アップ（永続）", 40},
-    };
-    constexpr int SHOP_COUNT = 5;
+    // Shop lineups differ per chapter (user request): later chapters
+    // stock bundles and stronger versions at higher prices, and some
+    // charms only appear in certain chapters.
+    const std::vector<ShopItem>& shop_items(int chapter) {
+        static const std::vector<ShopItem> CH1 = {
+            {"温かいミルク", "次のバトルで敵HPが20%減る", "温かいミルクだよ。敵が弱るよ", 10, ShopKind::Milk},
+            {"牛鈴のお守り", "ミス時の敵HP回復を1/5で防ぐ", "お守りがあれば、回復を防げるよ", 100, ShopKind::Charm},
+            {"太鼓のバチ強化", "攻撃力アップ（永続）", "バチを強くすると、攻撃アップだよ", 50, ShopKind::Attack},
+            {"経験のお守り", "EXPアップ（永続）", "経験がたくさん入るお守りだよ", 40, ShopKind::Exp},
+            {"コインのお守り", "Cowコイン報酬アップ（永続）", "Cowコインが増えるお守りだよ", 40, ShopKind::Coin},
+        };
+        static const std::vector<ShopItem> CH2 = {
+            {"温かいミルク", "次のバトルで敵HPが20%減る", "保育園の子牛たちも大好きなミルクだよ", 15, ShopKind::Milk},
+            {"ミルク3本セット", "温かいミルク3本ぶん", "まとめ買いがお得だよ", 40, ShopKind::Milk, 3},
+            {"牛鈴のお守り", "ミス時の敵HP回復を1/5で防ぐ", "泉の水で清めたお守りだよ", 90, ShopKind::Charm},
+            {"太鼓のバチ強化", "攻撃力アップ（永続）", "林の硬い木で作ったバチだよ", 60, ShopKind::Attack},
+            {"経験のお守り", "EXPアップ（永続）", "子牛の成長を見守るお守りだよ", 50, ShopKind::Exp},
+        };
+        static const std::vector<ShopItem> CH3 = {
+            {"海辺のミルク", "次のバトルで敵HPが20%減る", "港で仕入れた新鮮なミルクだよ", 20, ShopKind::Milk},
+            {"牛鈴のお守り", "ミス時の敵HP回復を1/5で防ぐ", "潮風にも負けないお守りだよ", 120, ShopKind::Charm},
+            {"太鼓のバチ強化", "攻撃力アップ（永続）", "船大工に削ってもらったバチだよ", 80, ShopKind::Attack},
+            {"コインのお守り", "Cowコイン報酬アップ（永続）", "商人の勘が冴えるお守りだよ", 60, ShopKind::Coin},
+            {"経験のお守り", "EXPアップ（永続）", "航海の知恵が詰まったお守りだよ", 70, ShopKind::Exp},
+        };
+        static const std::vector<ShopItem> CH4 = {
+            {"温かいミルク", "次のバトルで敵HPが20%減る", "山小屋で温めたミルクだよ", 25, ShopKind::Milk},
+            {"ミルク5本セット", "温かいミルク5本ぶん", "登山の備えにどうだい", 100, ShopKind::Milk, 5},
+            {"牛鈴のお守り", "ミス時の敵HP回復を1/5で防ぐ", "遺跡の鈴を付けたお守りだよ", 150, ShopKind::Charm},
+            {"剛バチ強化", "攻撃力アップ+2（永続）", "岩をも砕く剛バチだよ", 180, ShopKind::Attack, 2},
+            {"経験のお守り", "EXPアップ（永続）", "古い太鼓の音が聞こえるお守りだよ", 80, ShopKind::Exp},
+        };
+        static const std::vector<ShopItem> CH5 = {
+            {"天空ミルク", "次のバトルで敵HPが20%減る", "雲の上で冷やしたミルクだよ", 30, ShopKind::Milk},
+            {"牛鈴のお守り", "ミス時の敵HP回復を1/5で防ぐ", "天空牧場の鈴のお守りだよ", 200, ShopKind::Charm},
+            {"太鼓のバチ強化", "攻撃力アップ（永続）", "軍団本部に負けないバチだよ", 120, ShopKind::Attack},
+            {"コインのお守り", "Cowコイン報酬アップ（永続）", "空の商人が置いていったお守りだよ", 90, ShopKind::Coin},
+            {"経験のお守り", "EXPアップ（永続）", "星空の知恵のお守りだよ", 100, ShopKind::Exp},
+        };
+        static const std::vector<ShopItem> CH6 = {
+            {"氷山ミルク", "次のバトルで敵HPが20%減る", "決戦前の最後のミルクだよ", 40, ShopKind::Milk},
+            {"ミルク10本セット", "温かいミルク10本ぶん", "全部持っていきな。応援してるよ", 300, ShopKind::Milk, 10},
+            {"牛鈴のお守り", "ミス時の敵HP回復を1/5で防ぐ", "氷の音が澄むお守りだよ", 250, ShopKind::Charm},
+            {"剛バチ強化", "攻撃力アップ+2（永続）", "最後の仕上げの剛バチだよ", 250, ShopKind::Attack, 2},
+            {"コインのお守り", "Cowコイン報酬アップ（永続）", "帰ってきたらまた買っておくれ", 120, ShopKind::Coin},
+        };
+        switch (chapter) {
+        case 2: return CH2;
+        case 3: return CH3;
+        case 4: return CH4;
+        case 5: return CH5;
+        case 6: return CH6;
+        default: return CH1;
+        }
+    }
 
     std::string replace_all(std::string text, const std::string& from, const std::string& to) {
         size_t pos = 0;
@@ -648,9 +733,20 @@ std::optional<Screens> StoryScreen::start_battle(const story_data::Node& node) {
     global_data.story_battle.enemy = node.enemy;
     global_data.story_battle.boss = node.boss;
     global_data.story_battle.difficulty_multiplier = story_difficulty_multiplier(player_name);
+    global_data.story_battle.chapter = node.chapter;
     // Enemy HP is on the story damage scale (GOOD = 2), so the
     // displayed damage is exactly what comes off the HP bar.
-    int hp = node.enemy_hp * global_data.story_battle.difficulty_multiplier;
+    // Enemies felt weak from chapter 4 on (user report), so enemy
+    // HP scales up as chapters advance. Per-note damage is scaled
+    // by the chart's note count in BattleGameScreen::on_note.
+    const double chapter_hp_scale = node.chapter <= 1 ? 1.0
+                                    : node.chapter == 2 ? 1.1
+                                    : node.chapter == 3 ? 1.25
+                                    : node.chapter == 4 ? 1.5
+                                    : node.chapter == 5 ? 1.8
+                                                        : 2.2;
+    int hp = static_cast<int>(node.enemy_hp * chapter_hp_scale) *
+             global_data.story_battle.difficulty_multiplier;
     story_data::SaveData& save = story_data::save();
     if (node.scripted_lose) {
         // Prologue shadow: hidden HP is exactly 20000 (the name
@@ -735,6 +831,19 @@ std::optional<Screens> StoryScreen::update() {
     const bool left = menu_left_pressed();
     const bool right = menu_right_pressed();
     const bool back = check_key_pressed(global_data.config->keys.back_key);
+    if constexpr (STORY_DEBUG) {
+        // Temporary auto-play for story battles (Debug only; the
+        // modifier screen stays closed in story / normal play).
+        if ((state == State::Map || state == State::BattleIntro) &&
+            key_pressed(SDL_SCANCODE_F8)) {
+            global_data.story_battle.debug_auto_play =
+                !global_data.story_battle.debug_auto_play;
+            message = global_data.story_battle.debug_auto_play
+                          ? "【Debug】オートON（F8で切替）"
+                          : "【Debug】オートOFF（F8で切替）";
+            audio.play_sound("kat", VolumePreset::HITSOUND);
+        }
+    }
 
     switch (state) {
     case State::Map: {
@@ -748,6 +857,13 @@ std::optional<Screens> StoryScreen::update() {
             const story_data::SaveData& save = story_data::save();
             std::vector<int> unlocked;
             for (const story_data::Node& n : story_data::chapter().nodes) {
+                if constexpr (STORY_DEBUG) {
+                    // Debug: free map movement, locked stages included.
+                    // Entering one counts as a replay, so progress is
+                    // not rewound or skipped.
+                    unlocked.push_back(n.id);
+                    continue;
+                }
                 // Visited stages plus the current one. Listing by node
                 // order would also unlock the unchosen branch route
                 // (chapter 2 warehouse / spring) as if it were done.
@@ -772,6 +888,13 @@ std::optional<Screens> StoryScreen::update() {
                     --index;
                 } else if (right && index + 1 < unlocked.size()) {
                     ++index;
+                } else if constexpr (STORY_DEBUG) {
+                    // Wrap around the whole map in Debug.
+                    if (left) {
+                        index = unlocked.size() - 1;
+                    } else if (right) {
+                        index = 0;
+                    }
                 }
                 if (unlocked[index] != selected_node) {
                     selected_node = unlocked[index];
@@ -805,7 +928,7 @@ std::optional<Screens> StoryScreen::update() {
             break;
         }
         const bool win_dialogue = message.rfind("WIN:", 0) == 0 || message.rfind("LOSE_EVENT:", 0) == 0;
-        const auto& lines = win_dialogue ? node->win_lines : node->lines;
+        const auto lines = effective_dialogue_lines(*node, win_dialogue, player_name);
         if (confirm) {
             audio.play_sound("don", VolumePreset::HITSOUND);
             ++line_index;
@@ -852,34 +975,36 @@ std::optional<Screens> StoryScreen::update() {
             request_transition(Pending::ToMap);
         }
         break;
-    case State::Shop:
+    case State::Shop: {
+        const std::vector<ShopItem>& items = shop_items(node ? node->chapter : 1);
+        const int shop_count = static_cast<int>(items.size());
         if (left) {
-            shop_index = (shop_index + SHOP_COUNT) % (SHOP_COUNT + 1);
+            shop_index = (shop_index + shop_count) % (shop_count + 1);
             audio.play_sound("kat", VolumePreset::HITSOUND);
             play_se("story_se_select", 0.6f);
         } else if (right) {
-            shop_index = (shop_index + 1) % (SHOP_COUNT + 1);
+            shop_index = (shop_index + 1) % (shop_count + 1);
             audio.play_sound("kat", VolumePreset::HITSOUND);
             play_se("story_se_select", 0.6f);
         } else if (confirm && node) {
             audio.play_sound("don", VolumePreset::HITSOUND);
-            if (shop_index >= SHOP_COUNT) {
+            if (shop_index >= shop_count) {
                 play_se("story_se_cancel");
                 request_transition(Pending::Advance, node->next);
             } else {
-                const ShopItem& item = SHOP_ITEMS[shop_index];
+                const ShopItem& item = items[shop_index];
                 if (cowtaiko::cow_coins() < item.price) {
                     play_se("story_se_buy_fail");
                     message = "Cowコインが足りないモー";
                 } else {
                     cowtaiko::add_cow_coins(-item.price);
                     story_data::SaveData& save = story_data::save();
-                    switch (shop_index) {
-                    case 0: ++save.milk; break;
-                    case 1: ++save.charm; break;
-                    case 2: ++save.atk_bonus; break;
-                    case 3: ++save.exp_bonus; break;
-                    case 4: ++save.coin_bonus; break;
+                    switch (item.kind) {
+                    case ShopKind::Milk: save.milk += item.amount; break;
+                    case ShopKind::Charm: save.charm += item.amount; break;
+                    case ShopKind::Attack: save.atk_bonus += item.amount; break;
+                    case ShopKind::Exp: save.exp_bonus += item.amount; break;
+                    case ShopKind::Coin: save.coin_bonus += item.amount; break;
                     }
                     story_data::store_save();
                     play_se("story_se_buy");
@@ -893,6 +1018,7 @@ std::optional<Screens> StoryScreen::update() {
             request_transition(Pending::ToMap);
         }
         break;
+    }
     case State::Branch:
         if (left || right) {
             choice = 1 - choice;
@@ -1045,7 +1171,10 @@ void StoryScreen::draw_map() {
         draw_panel(240, 640, 800, 52, Color(0, 0, 0, 170));
         draw_story_text(message, 0, 652, 26, Color(255, 240, 180, 255), true);
     } else {
-        draw_story_text("左右カッでステージ選択　ドンで進む　戻るキーでエントリーへ", 0, 676, 24, Color::WHITE, true);
+        draw_story_text(STORY_DEBUG
+                            ? "左右カッでステージ選択（Debug: 未解禁も可）　F8でオート切替　ドンで進む"
+                            : "左右カッでステージ選択　ドンで進む　戻るキーでエントリーへ",
+                        0, 676, 24, Color::WHITE, true);
     }
     draw_hud();
 }
@@ -1059,7 +1188,7 @@ void StoryScreen::draw_dialogue() {
         return;
     }
     const bool win_dialogue = message.rfind("WIN:", 0) == 0 || message.rfind("LOSE_EVENT:", 0) == 0;
-    const auto& lines = win_dialogue ? node->win_lines : node->lines;
+    const auto lines = effective_dialogue_lines(*node, win_dialogue, player_name);
     if (line_index >= lines.size()) {
         return;
     }
@@ -1141,8 +1270,22 @@ void StoryScreen::draw_battle_intro() {
     draw_story_text(node->boss ? "ボスバトル" : "演奏バトル", 0, 132, 40,
                     node->boss ? Color(200, 40, 40, 255) : Color(50, 40, 35, 255), true);
     draw_story_text(node->enemy, 0, 190, 32, Color(110, 90, 70, 255), true);
-    draw_story_text(intro_song_title.empty() ? std::string("？？？") : intro_song_title, 0, 246, 46,
-                    Color(50, 40, 35, 255), true);
+    {
+        // Shrink long song titles to fit the panel (640 wide).
+        const std::string title =
+            intro_song_title.empty() ? std::string("？？？") : intro_song_title;
+        int title_size = 46;
+        while (title_size > 20) {
+            Font font = font_manager.get_font(title, title_size);
+            const Vec2 dim = measure_text_ex(font, title.c_str(),
+                                             static_cast<float>(title_size), 1.0f);
+            if (dim.x <= 600.0f) {
+                break;
+            }
+            title_size -= 2;
+        }
+        draw_story_text(title, 0, 246, title_size, Color(50, 40, 35, 255), true);
+    }
     std::string diff = difficulty_label(
         torld_special_boss_song_override(*node, player_name).empty() ? node->difficulty : 3);
     if (intro_song_level > 0) {
@@ -1163,28 +1306,25 @@ void StoryScreen::draw_shop() {
     draw_story_text("モー用品店", 0, 100, 44, Color::WHITE, true);
     draw_image("story/chief_cow", 70, 250, 268, 335);
     // Merchant speech box above the shopkeeper; line follows selection.
-    static const char* MERCHANT_LINES[] = {
-        "温かいミルクだよ。敵が弱るよ",
-        "お守りがあれば、回復を防げるよ",
-        "バチを強くすると、攻撃アップだよ",
-        "経験がたくさん入るお守りだよ",
-        "Cowコインが増えるお守りだよ",
-        "また来ておくれ。気をつけてね",
-    };
+    const story_data::Node* node = current_node();
+    const std::vector<ShopItem>& items = shop_items(node ? node->chapter : 1);
+    const int shop_count = static_cast<int>(items.size());
     draw_panel(36, 128, 372, 104, Color(255, 252, 240, 240));
     draw_story_text("モー村長", 56, 140, 24, Color(160, 90, 30, 255));
-    draw_story_text(MERCHANT_LINES[std::clamp(shop_index, 0, SHOP_COUNT)], 56, 176, 24,
+    draw_story_text(shop_index < shop_count ? items[shop_index].merchant_line
+                                            : "また来ておくれ。気をつけてね",
+                    56, 176, 24,
                     Color(50, 40, 35, 255));
     draw_ground_shadow(204, 678, 200);
     draw_hero(204, 690, 0.85f, AnimIndex::DON_GENERAL1P_ITEM_LOOP);
-    for (int i = 0; i <= SHOP_COUNT; ++i) {
+    for (int i = 0; i <= shop_count; ++i) {
         const float y = 190.0f + i * 74.0f;
         const bool selected = i == shop_index;
         draw_panel(430, y, 720, 62, selected ? Color(255, 190, 60, 235) : Color(255, 252, 240, 225));
-        if (i < SHOP_COUNT) {
-            draw_story_text(std::string(SHOP_ITEMS[i].name) + "　" + std::to_string(SHOP_ITEMS[i].price) + "コイン", 460,
+        if (i < shop_count) {
+            draw_story_text(std::string(items[i].name) + "　" + std::to_string(items[i].price) + "コイン", 460,
                       y + 6, 28, Color(50, 40, 35, 255));
-            draw_story_text(SHOP_ITEMS[i].desc, 460, y + 36, 20, Color(110, 90, 70, 255));
+            draw_story_text(items[i].desc, 460, y + 36, 20, Color(110, 90, 70, 255));
         } else {
             draw_story_text("店を出て先へ進む", 460, y + 14, 28, Color(50, 40, 35, 255));
         }
@@ -1327,7 +1467,11 @@ Modifiers StoryGameScreen::get_player_modifiers(PlayerNum pn) {
     // enso_battle subdiff left in the session must not leak into story.
     Modifiers modifiers = GameScreen::get_player_modifiers(pn);
     modifiers.subdiff = 0;
-    modifiers.auto_play = global_data.force_auto_play;
+    // Auto in story is Debug-only (F8 on the map / battle intro);
+    // Release builds ignore the flag entirely.
+    modifiers.auto_play =
+        global_data.force_auto_play ||
+        (STORY_DEBUG && global_data.story_battle.debug_auto_play);
     return modifiers;
 }
 
@@ -1414,7 +1558,21 @@ void StoryGameScreen::initialize_chart(const fs::path& song) {
 
 void StoryGameScreen::on_screen_start() {
     BattleGameScreen::on_screen_start();
-    tex.load_folders("story", {"story"}); // Moko / story enemy for the overlay
+    tex.load_folders("story", {"story"}); // story enemy for the overlay
+    {
+        // Don-chan under the special-move gauge, in the player's
+        // colours / face like on the story map.
+        auto pd = scores_manager.get_player_data(get_player_id(global_data.player_num));
+        hero = make_chara_from_player_data(pd ? &*pd : nullptr);
+        if (pd) {
+            hero->set_don_colors(pd->chara_color_1, pd->chara_color_2, pd->chara_color_3);
+            hero->apply_face(pd->chara_face_index);
+        } else {
+            hero->set_don_colors(chara_default_color_1(global_data.player_num),
+                                 chara_default_color_2(global_data.player_num), {249, 240, 225, 255});
+        }
+        hero->set_anim(AnimIndex::DON_GENERAL1P_ITEM_LOOP);
+    }
     load_story_sounds();
     play_se(global_data.story_battle.boss ? "story_se_shadow" : "story_se_battle_start");
     play_se(global_data.story_battle.boss ? "story_se_boss_voice" : "story_se_start_voice");
@@ -1422,6 +1580,9 @@ void StoryGameScreen::on_screen_start() {
 
 std::optional<Screens> StoryGameScreen::update() {
     auto next = BattleGameScreen::update();
+    if (hero) {
+        hero->update(get_current_ms());
+    }
     // Enemy HP milestones: a knock at half, a heavier land at a quarter.
     const int hp = boss_hp_value();
     const int hp_max = boss_hp_max_value();
@@ -1470,6 +1631,11 @@ std::optional<Screens> StoryGameScreen::update() {
                 if (node->win_min_good >= 0) won = won && good_count >= story_data::effective_win_min_good(*node, mult);
             }
         }
+        // Every story battle also requires a norma (gauge) clear
+        // on top of its own win condition (user request).
+        const bool norma_clear =
+            !players.empty() && players[0]->gauge && players[0]->gauge->get_is_clear();
+        won = won && norma_clear;
         global_data.story_battle.won = won;
         // The enso "battle power" number is granted as Cow coins instead.
         global_data.story_battle.power_coins = battle_power_value();
@@ -1480,6 +1646,11 @@ std::optional<Screens> StoryGameScreen::update() {
 
 void StoryGameScreen::draw() {
     BattleGameScreen::draw();
+    if (hero) {
+        // Where Amitie stood under the special-move gauge.
+        const float s = scale();
+        hero->draw(130.0f * s, 690.0f * s, 0.85f);
+    }
 }
 
 void StoryGameScreen::draw_battle_hud() {

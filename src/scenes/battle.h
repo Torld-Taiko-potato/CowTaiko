@@ -100,6 +100,7 @@ private:
     int skill_notes = 0;
     int skills_fired = 0;
     int rolls_seen = 0;
+    double story_damage_carry = 0; // fractional story damage remainder
     int chests = 0;
     int orb_chests = 0;
     int kills = 0;
