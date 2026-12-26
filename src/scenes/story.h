@@ -20,6 +20,7 @@ private:
         Shop,
         Branch,
         BadEnd,
+        SpecialEnd,
         Cleared,
     };
 
@@ -73,6 +74,7 @@ private:
     void draw_shop();
     void draw_branch();
     void draw_bad_end();
+    void draw_special_end();
     void draw_cleared();
     void draw_hud();
     void draw_hero(float x, float y, float scale_mul, AnimIndex anim, bool mirror = false);

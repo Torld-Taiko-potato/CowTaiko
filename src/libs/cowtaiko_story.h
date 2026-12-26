@@ -61,7 +61,7 @@ namespace cowtaiko::story {
         int win_max_miss = -1;
         int win_min_good = -1; // "good" / "hp_good": GOOD judgments needed
         std::string win_label;
-        bool scripted_lose = false; // prologue tutorial battle: always lost, then story continues
+        bool scripted_lose = false; // prologue: scripted loss, unless its hidden HP is drained (special ending)
         int exp_reward = 30;
         int coin_reward = 10;
         // branch: two choices, each jumps to a node id
@@ -91,6 +91,7 @@ namespace cowtaiko::story {
         int charm = 0;       // shop: cowbell charm stock (each has a 1-in-5 chance to negate enemy heal on miss)
         int lose_streak = 0; // consecutive battle losses; 100 = bad end No.1
         std::vector<int> bad_ends; // collected bad-end numbers
+        std::vector<int> special_ends; // collected special-ending numbers
         bool chapter_cleared = false;
     };
 

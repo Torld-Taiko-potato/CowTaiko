@@ -375,6 +375,7 @@ void StoryScreen::update_bgm() {
     case State::BattleIntro: want = "story_bgm_dialogue"; break;
     case State::Shop: want = "story_bgm_shop"; break;
     case State::BadEnd: want = "story_bgm_badend"; break;
+    case State::SpecialEnd:
     case State::Cleared: want = "story_bgm_cleared"; break;
     }
     if (want == current_bgm) {
@@ -405,6 +406,22 @@ void StoryScreen::apply_battle_result() {
     global_data.story_battle.pending_result = false;
     global_data.story_battle.active = false;
     if (!node) {
+        return;
+    }
+    if (node->scripted_lose && won) {
+        // The hidden 20000 HP was drained: special ending instead of
+        // the scripted loss. Collected in the save like bad ends.
+        play_se("story_se_win_boss");
+        play_se("story_se_cleared");
+        save.lose_streak = 0;
+        if (std::find(save.special_ends.begin(), save.special_ends.end(), 1) == save.special_ends.end()) {
+            save.special_ends.push_back(1);
+        }
+        cowtaiko::add_cow_coins(power_coins);
+        story_data::store_save();
+        state = State::SpecialEnd;
+        line_index = 0;
+        message.clear();
         return;
     }
     if (node->scripted_lose) {
@@ -493,7 +510,12 @@ std::optional<Screens> StoryScreen::start_battle(const story_data::Node& node) {
     // displayed damage is exactly what comes off the HP bar.
     int hp = node.enemy_hp * global_data.story_battle.difficulty_multiplier;
     story_data::SaveData& save = story_data::save();
-    if (save.milk > 0) {
+    if (node.scripted_lose) {
+        // Prologue shadow: hidden HP is exactly 20000 (the name
+        // multiplier and milk do not apply). Draining it all is the
+        // special ending.
+        hp = 20000;
+    } else if (save.milk > 0) {
         --save.milk;
         hp = hp * 4 / 5;
         story_data::store_save();
@@ -717,6 +739,20 @@ std::optional<Screens> StoryScreen::update() {
             }
         }
         break;
+    case State::SpecialEnd:
+        if (confirm) {
+            audio.play_sound("don", VolumePreset::HITSOUND);
+            ++line_index;
+            if (line_index >= 8) {
+                message = "特殊エンディングその1 回収！";
+                if (node) {
+                    request_transition(Pending::Advance, node->next);
+                } else {
+                    request_transition(Pending::ToMap);
+                }
+            }
+        }
+        break;
     case State::Cleared:
         if (confirm || back) {
             play_se(back ? "story_se_cancel" : "story_se_decide");
@@ -749,6 +785,15 @@ void StoryScreen::draw_hud() {
     draw_story_text("Cowコイン " + std::to_string(cowtaiko::cow_coins()) + "　ミルク" + std::to_string(save.milk) +
                   "　お守り" + std::to_string(save.charm),
               42, 56, 22, Color(255, 230, 150, 255));
+    if (!save.special_ends.empty()) {
+        std::string text = "特殊エンディング回収";
+        for (const int number : save.special_ends) {
+            text += " その" + std::to_string(number);
+        }
+        const float panel_y = save.bad_ends.empty() ? 20.0f : 72.0f;
+        draw_panel(872, panel_y, 384, 44, Color(0, 0, 0, 150));
+        draw_story_text(text, 892, panel_y + 8, 22, Color(255, 230, 150, 255));
+    }
     if (!save.bad_ends.empty()) {
         std::string text = "バッドエンド回収:";
         for (const int number : save.bad_ends) {
@@ -838,7 +883,14 @@ void StoryScreen::draw_dialogue() {
                                           : AnimIndex::DON_NORM_LOOP);
     if (line.speaker != "player" && line.speaker != "ナレーション") {
         draw_ground_shadow(1026, 478, 210);
-        draw_image(portrait, 882, 148, 288, 360);
+        if (portrait == "story/enemy_shadow") {
+            // The shadow art carries padding (its feet outline was
+            // clipped at the image edge); draw it larger and higher
+            // so the character keeps its size and ground line.
+            draw_image(portrait, 866, 126, 320, 400);
+        } else {
+            draw_image(portrait, 882, 148, 288, 360);
+        }
     }
     draw_image("story/dialogue_frame", 90, 500, 1100, 190);
     draw_story_text(speaker_name(line.speaker), 140, 524, 30, Color(160, 90, 30, 255));
@@ -857,9 +909,11 @@ void StoryScreen::draw_battle_intro() {
     draw_ground_shadow(190, 478, 260);
     draw_hero(190, 492, 1.3f, AnimIndex::DON_SELECT_LOOP);
     draw_ground_shadow(1090, 478, 230);
-    draw_image(node->enemy == "黒い影" ? "story/enemy_shadow"
-                   : node->boss ? "story/enemy_boss" : "story/enemy_cow",
-               946, 148, 288, 360);
+    if (node->enemy == "黒い影") {
+        draw_image("story/enemy_shadow", 930, 126, 320, 400); // padded art, see draw_dialogue
+    } else {
+        draw_image(node->boss ? "story/enemy_boss" : "story/enemy_cow", 946, 148, 288, 360);
+    }
     // Panel: song, difficulty and the condition that defeats this enemy
     // (set per battle in story.json "winCondition"; bosses differ).
     // Vita-style condition panel: song title, then the clear condition
@@ -964,6 +1018,37 @@ void StoryScreen::draw_bad_end() {
     }
 }
 
+void StoryScreen::draw_special_end() {
+    static const story_data::DialogueLine LINES[] = {
+        {"黒い影", "……音が、戻っていく"},
+        {"player", "やったドン！　黒い影を倒したドン！"},
+        {"モコ", "すごいモー！　村の音が戻ったモー！"},
+        {"モー村長", "鐘の音まで、ちゃんと聞こえるよ"},
+        {"ウシオ", "モー！　モー！"},
+        {"player", "音奪軍団も、もう来ないドンかな"},
+        {"モコ", "きっと大丈夫モー。太鼓の音が、村を守るモー"},
+        {"ナレーション", "音は、始まる前に戻ってきた。モーランドに、朝の音が響いた。"},
+    };
+    draw_image("story/map_bg", 0, 0, 1280, 720);
+    draw_story_text("特殊エンディングその1　始まる前に終わった音", 0, 80, 42,
+                    Color(255, 230, 150, 255), true);
+    draw_ground_shadow(300, 478, 210);
+    draw_image("story/enemy_shadow", 140, 126, 320, 400);
+    draw_ground_shadow(640, 478, 210);
+    draw_image("story/calf", 520, 148, 240, 300);
+    draw_ground_shadow(980, 478, 260);
+    draw_hero(980, 492, 1.3f, AnimIndex::DON_RESULT_FULL_LOOP);
+    if (line_index < 8) {
+        const auto& line = LINES[line_index];
+        draw_image("story/dialogue_frame", 90, 500, 1100, 190);
+        draw_story_text(speaker_name(line.speaker), 140, 524, 30, Color(160, 90, 30, 255));
+        draw_story_text(replace_all(line.text, "主人公", player_name), 140, 572, 36,
+                        Color(50, 40, 35, 255));
+        draw_story_text("ドンで次へ", 1030, 648, 22, Color(120, 100, 80, 255));
+    }
+    draw_hud();
+}
+
 void StoryScreen::draw_cleared() {
     draw_image("story/map_bg", 0, 0, 1280, 720);
     draw_story_text("第1章クリア！", 0, 96, 56, Color::WHITE, true);
@@ -992,6 +1077,7 @@ void StoryScreen::draw() {
     case State::Shop: draw_shop(); break;
     case State::Branch: draw_branch(); break;
     case State::BadEnd: draw_bad_end(); break;
+    case State::SpecialEnd: draw_special_end(); break;
     case State::Cleared: draw_cleared(); break;
     }
     if (fade_phase != FadePhase::None) {
@@ -1116,7 +1202,9 @@ std::optional<Screens> StoryGameScreen::update() {
         if (const story_data::Node* node =
                 story_data::chapter().find(global_data.story_battle.node_id)) {
             if (node->scripted_lose || node->win_type == "lose") {
-                won = false; // prologue tutorial: a scripted loss
+                // Prologue: a scripted loss, unless the hidden HP
+                // was drained to 0 (special ending).
+                won = boss_hp_value() <= 0;
             } else if (node->win_type == "good") {
                 won = good_count >= story_data::effective_win_min_good(
                                 *node, global_data.story_battle.difficulty_multiplier);
@@ -1147,9 +1235,20 @@ void StoryGameScreen::draw_battle_hud() {
                     Color(255, 210, 60, 255));
     // enemy name + numeric HP beside the enso_battle gauge; drawn under
     // the overlay front layer so the end curtain covers it
-    draw_story_text(global_data.story_battle.enemy + "　HP " + std::to_string(std::max(0, boss_hp_value())) + " / " +
-                  std::to_string(boss_hp_max_value()),
-              545, 18, 26, Color::WHITE);
+    {
+        const story_data::Node* hud_node =
+            story_data::chapter().find(global_data.story_battle.node_id);
+        if (hud_node && hud_node->scripted_lose) {
+            // Prologue shadow: HP is hidden (gauge hidden in the
+            // enso_battle overlay too).
+            draw_story_text(global_data.story_battle.enemy + "　HP ？？？", 545, 18, 26, Color::WHITE);
+        } else {
+            draw_story_text(global_data.story_battle.enemy + "　HP " +
+                                std::to_string(std::max(0, boss_hp_value())) + " / " +
+                                std::to_string(boss_hp_max_value()),
+                            545, 18, 26, Color::WHITE);
+        }
+    }
     if (const story_data::Node* node = story_data::chapter().find(global_data.story_battle.node_id)) {
         std::string cond = story_data::win_condition_label(
             *node, global_data.story_battle.difficulty_multiplier);

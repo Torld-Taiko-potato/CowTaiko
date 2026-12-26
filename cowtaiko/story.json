@@ -12,7 +12,7 @@
       "enemy": "黒い影",
       "boss": true,
       "scriptedLose": true,
-      "enemyHp": 9999,
+      "enemyHp": 20000,
       "difficulty": 3,
       "exp": 0,
       "coins": 0,

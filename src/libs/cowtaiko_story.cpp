@@ -189,7 +189,7 @@ namespace cowtaiko::story {
                 node.title = "プロローグ　音を奪う影";
                 node.map_x = 0.04f; node.map_y = 0.62f; node.next = 0;
                 node.enemy = "黒い影"; node.boss = true; node.scripted_lose = true;
-                node.enemy_hp = 9999; node.difficulty = 3;
+                node.enemy_hp = 20000; node.difficulty = 3;
                 node.song = "cowtaiko/story-songs/Zetsubo e no Toccata/Zetsubo e no Toccata.tja";
                 node.win_type = "lose"; node.win_label = "？？？";
                 node.exp_reward = 0; node.coin_reward = 0;
@@ -356,6 +356,15 @@ namespace cowtaiko::story {
                 }
             }
         }
+        g_save.special_ends.clear();
+        auto special_it = doc.FindMember("specialEnds");
+        if (special_it != doc.MemberEnd() && special_it->value.IsArray()) {
+            for (const auto& value : special_it->value.GetArray()) {
+                if (value.IsInt()) {
+                    g_save.special_ends.push_back(value.GetInt());
+                }
+            }
+        }
         if (!chapter().find(g_save.node)) {
             g_save.node = chapter().first_node();
         }
@@ -382,6 +391,11 @@ namespace cowtaiko::story {
             bad.PushBack(number, alloc);
         }
         doc.AddMember("badEnds", bad, alloc);
+        rapidjson::Value special(rapidjson::kArrayType);
+        for (const int number : g_save.special_ends) {
+            special.PushBack(number, alloc);
+        }
+        doc.AddMember("specialEnds", special, alloc);
 
         rapidjson::StringBuffer buffer;
         rapidjson::PrettyWriter<rapidjson::StringBuffer> writer(buffer);
@@ -403,9 +417,11 @@ namespace cowtaiko::story {
 
     void reset_save() {
         const std::vector<int> bad_ends = g_save.bad_ends;
+        const std::vector<int> special_ends = g_save.special_ends;
         g_save = SaveData{};
         g_save.node = chapter().first_node();
         g_save.bad_ends = bad_ends; // collected bad ends survive a restart
+        g_save.special_ends = special_ends;
         store_save();
     }
 
