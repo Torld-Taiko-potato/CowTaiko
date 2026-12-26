@@ -57,3 +57,32 @@
 差し替え可能。マップ背景、モコ、村人牛、敵牛、グルモー将軍、会話枠、
 地点アイコン、バッドエンド背景。バトル画面の敵・HPゲージは
 enso_battle側の素材を使う。
+
+## 効果音
+
+スキン内の既存SEを流用し、`story_se_*` 名で明示ロードする。
+**公開前に自前素材へ差し替える前提**（BGM・どんちゃん素材と同じ扱い）。
+割り当て:
+
+- 会話送り: `song_select/skip.ogg`（＋ドン）
+- 選択移動（店・分岐）: `global/timer_blip.ogg`（＋カッ）
+- 決定: `dan_select/confirm_box.ogg`（＋ドン）。マップ決定時は
+  `campaign/kinotake_se_popup.ogg` も重ねる
+- キャンセル／戻る: `song_select/cancel.ogg`
+- 黒い影のセリフ登場: `song_select/battle_story/se_boss_title.ogg`
+- 店を開く: `reward_shop/se_shopopen.ogg`
+- 店購入: `reward_shop/se_casher.ogg`＋`se_get.ogg`＋`se_medalfall.ogg`
+- コイン不足: `entry/bncoin_notenough.ogg`
+- 勝利: `battle_result/jingle_win.ogg`（ボスは `jingle_boss.ogg`）＋
+  `reward_shop/se_medalfall.ogg`
+- レベルアップ: `battle_result/se_lvup.ogg`＋`vo_lvup.ogg`
+- 敗北: `dan_result/atmos_fail.ogg`
+- バッドエンド突入: `game_over/jingle.ogg`
+- 章クリア: `battle_result/se_complete.ogg`＋`result/crown.ogg`
+- バトル開始: 通常敵は `campaign/kinotake_se_tsuzumi.ogg`、
+  ボスは `song_select/battle_story/se_boss_title.ogg`
+- バトル中: ヒット／スキル／ボス演出のSEはenso_battle側
+  （`game/enso_battle/`）がそのまま鳴る。ストーリー側は不足分だけ
+  足す。大音符の良で `se_boss_knock.ogg`（150ms間引き）、不可で
+  `se_boss_shake.ogg`（300ms間引き）、敵HP半分で `se_boss_knock.ogg`、
+  4分の1で `se_boss_land.ogg`。

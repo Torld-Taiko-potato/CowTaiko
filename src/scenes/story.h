@@ -76,6 +76,9 @@ public:
 class StoryGameScreen : public BattleGameScreen {
 private:
     bool ended = false;
+    int prev_boss_hp = -1;
+    double last_hit_se_ms = 0;
+    double last_miss_se_ms = 0;
 
 protected:
     Screens select_screen() const override { return Screens::STORY; }

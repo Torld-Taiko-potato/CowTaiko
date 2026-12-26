@@ -103,6 +103,49 @@ namespace {
         return text;
     }
 
+    // Story SE: existing skin sounds reused under story_* names (temporary
+    // reuse, replace before publishing like the other story assets).
+    // Assignments are listed in docs/cowtaiko-story.md.
+    void play_se(const char* name, float gain = 1.0f) {
+        if (audio.has_sound(name)) {
+            audio.play_sound(name, VolumePreset::SOUND, gain);
+        }
+    }
+
+    void load_story_sounds() {
+        struct SeDef { const char* path; const char* name; };
+        constexpr SeDef DEFS[] = {
+            {"Sounds/song_select/skip.ogg", "story_se_talk"},
+            {"Sounds/global/timer_blip.ogg", "story_se_select"},
+            {"Sounds/dan_select/confirm_box.ogg", "story_se_decide"},
+            {"Sounds/song_select/cancel.ogg", "story_se_cancel"},
+            {"Sounds/campaign/kinotake_se_popup.ogg", "story_se_popup"},
+            {"Sounds/reward_shop/se_shopopen.ogg", "story_se_shop_open"},
+            {"Sounds/reward_shop/se_casher.ogg", "story_se_buy"},
+            {"Sounds/reward_shop/se_get.ogg", "story_se_get"},
+            {"Sounds/reward_shop/se_medalfall.ogg", "story_se_coin"},
+            {"Sounds/entry/bncoin_notenough.ogg", "story_se_buy_fail"},
+            {"Sounds/battle_result/se_lvup.ogg", "story_se_levelup"},
+            {"Sounds/battle_result/vo_lvup.ogg", "story_se_levelup_voice"},
+            {"Sounds/battle_result/jingle_win.ogg", "story_se_win"},
+            {"Sounds/battle_result/jingle_boss.ogg", "story_se_win_boss"},
+            {"Sounds/dan_result/atmos_fail.ogg", "story_se_lose"},
+            {"Sounds/game_over/jingle.ogg", "story_se_badend"},
+            {"Sounds/battle_result/se_complete.ogg", "story_se_cleared"},
+            {"Sounds/result/crown.ogg", "story_se_crown"},
+            {"Sounds/song_select/battle_story/se_boss_title.ogg", "story_se_shadow"},
+            {"Sounds/game/enso_battle/se_boss_knock.ogg", "story_se_boss_knock"},
+            {"Sounds/game/enso_battle/se_boss_shake.ogg", "story_se_miss"},
+            {"Sounds/game/enso_battle/se_boss_land.ogg", "story_se_boss_land"},
+            {"Sounds/campaign/kinotake_se_tsuzumi.ogg", "story_se_battle_start"},
+        };
+        for (const SeDef& def : DEFS) {
+            if (!audio.has_sound(def.name)) {
+                audio.load_sound(resolve_skin_path(def.path), def.name);
+            }
+        }
+    }
+
 } // namespace
 
 const story_data::Node* StoryScreen::current_node() const {
@@ -139,6 +182,7 @@ void StoryScreen::on_screen_start() {
         hero_anim = AnimIndex::DON_NORMAL;
         hero->set_anim(hero_anim);
     }
+    load_story_sounds();
     if (global_data.story_battle.pending_result) {
         apply_battle_result();
     }
@@ -158,6 +202,8 @@ void StoryScreen::advance_to(int next_id) {
     if (next_id < 0 || !story_data::chapter().find(next_id)) {
         save.chapter_cleared = true;
         state = State::Cleared;
+        play_se("story_se_cleared");
+        play_se("story_se_crown");
     } else {
         save.node = next_id;
         state = State::Map;
@@ -198,6 +244,8 @@ std::optional<Screens> StoryScreen::run_pending() {
         break;
     case Pending::ToCleared:
         state = State::Cleared;
+        play_se("story_se_cleared");
+        play_se("story_se_crown");
         break;
     case Pending::ExitEntry:
         stop_bgm();
@@ -251,6 +299,8 @@ void StoryScreen::apply_battle_result() {
         return;
     }
     if (won) {
+        play_se(node->boss ? "story_se_win_boss" : "story_se_win");
+        play_se("story_se_coin", 0.8f);
         save.lose_streak = 0;
         const int exp = node->exp_reward + save.exp_bonus * 10;
         const int coins = node->coin_reward + save.coin_bonus * 5;
@@ -258,6 +308,8 @@ void StoryScreen::apply_battle_result() {
         cowtaiko::add_cow_coins(coins);
         message = "勝利！ EXP+" + std::to_string(exp) + "　Cowコイン+" + std::to_string(coins);
         if (levels > 0) {
+            play_se("story_se_levelup");
+            play_se("story_se_levelup_voice");
             message += "　レベル" + std::to_string(save.level) + "になった！";
         }
         story_data::store_save();
@@ -279,11 +331,13 @@ void StoryScreen::apply_battle_result() {
         }
         save.lose_streak = 99; // after viewing, retry from just before the 100th loss
         story_data::store_save();
+        play_se("story_se_badend");
         state = State::BadEnd;
         line_index = 0;
         message.clear();
         return;
     }
+    play_se("story_se_lose");
     message = "負けてしまった…もう一度挑戦しよう";
     story_data::store_save();
     state = State::Map;
@@ -330,6 +384,7 @@ void StoryScreen::enter_node() {
     switch (node->type) {
     case story_data::NodeType::Shop:
         state = State::Shop;
+        play_se("story_se_shop_open");
         break;
     case story_data::NodeType::Branch:
         state = State::Branch;
@@ -375,10 +430,13 @@ std::optional<Screens> StoryScreen::update() {
     switch (state) {
     case State::Map:
         if (back) {
+            play_se("story_se_cancel");
             request_transition(Pending::ExitEntry);
         }
         if (confirm && node) {
             audio.play_sound("don", VolumePreset::HITSOUND);
+            play_se("story_se_decide");
+            play_se("story_se_popup", 0.7f);
             if (story_data::save().chapter_cleared && node->type == story_data::NodeType::Goal) {
                 request_transition(Pending::ToCleared);
             } else {
@@ -395,8 +453,13 @@ std::optional<Screens> StoryScreen::update() {
         const auto& lines = win_dialogue ? node->win_lines : node->lines;
         if (confirm) {
             audio.play_sound("don", VolumePreset::HITSOUND);
+            play_se("story_se_talk", 0.8f);
             ++line_index;
+            if (line_index < lines.size() && lines[line_index].speaker == "黒い影") {
+                play_se("story_se_shadow");
+            }
             if (line_index >= lines.size()) {
+                play_se("story_se_decide");
                 if (win_dialogue) {
                     message = message.substr(4);
                     request_transition(Pending::Advance, node->next);
@@ -420,16 +483,20 @@ std::optional<Screens> StoryScreen::update() {
         if (left) {
             shop_index = (shop_index + SHOP_COUNT) % (SHOP_COUNT + 1);
             audio.play_sound("kat", VolumePreset::HITSOUND);
+            play_se("story_se_select", 0.6f);
         } else if (right) {
             shop_index = (shop_index + 1) % (SHOP_COUNT + 1);
             audio.play_sound("kat", VolumePreset::HITSOUND);
+            play_se("story_se_select", 0.6f);
         } else if (confirm && node) {
             audio.play_sound("don", VolumePreset::HITSOUND);
             if (shop_index >= SHOP_COUNT) {
+                play_se("story_se_cancel");
                 request_transition(Pending::Advance, node->next);
             } else {
                 const ShopItem& item = SHOP_ITEMS[shop_index];
                 if (cowtaiko::cow_coins() < item.price) {
+                    play_se("story_se_buy_fail");
                     message = "Cowコインが足りないモー";
                 } else {
                     cowtaiko::add_cow_coins(-item.price);
@@ -442,10 +509,14 @@ std::optional<Screens> StoryScreen::update() {
                     case 4: ++save.coin_bonus; break;
                     }
                     story_data::store_save();
+                    play_se("story_se_buy");
+                    play_se("story_se_get");
+                    play_se("story_se_coin", 0.7f);
                     message = std::string(item.name) + "を買った！";
                 }
             }
         } else if (back) {
+            play_se("story_se_cancel");
             request_transition(Pending::ToMap);
         }
         break;
@@ -453,14 +524,17 @@ std::optional<Screens> StoryScreen::update() {
         if (left || right) {
             choice = 1 - choice;
             audio.play_sound("kat", VolumePreset::HITSOUND);
+            play_se("story_se_select", 0.6f);
         } else if (confirm && node) {
             audio.play_sound("don", VolumePreset::HITSOUND);
+            play_se("story_se_decide");
             request_transition(Pending::Advance, choice == 0 ? node->next_a : node->next_b);
         }
         break;
     case State::BadEnd:
         if (confirm) {
             audio.play_sound("don", VolumePreset::HITSOUND);
+            play_se("story_se_talk", 0.8f);
             ++line_index;
             if (line_index >= 12) {
                 message = "バッドエンドその1 回収！";
@@ -470,6 +544,7 @@ std::optional<Screens> StoryScreen::update() {
         break;
     case State::Cleared:
         if (confirm || back) {
+            play_se(back ? "story_se_cancel" : "story_se_decide");
             request_transition(Pending::ExitEntry);
         }
         break;
@@ -717,8 +792,24 @@ BattleGameScreen::Setup StoryGameScreen::battle_setup() const {
 }
 
 void StoryGameScreen::on_battle_note(const Note& note, Judgments judgment) {
-    if (judgment != Judgments::BAD || ended) {
+    if (ended) {
         return;
+    }
+    // enso_battle already plays its own hit/skill/boss SE through the
+    // overlay; story adds only what it lacks, throttled so dense charts
+    // do not turn into noise.
+    const double now = get_current_ms();
+    const bool big = note.type == NoteType::DON_L || note.type == NoteType::KAT_L;
+    if (judgment == Judgments::GOOD && big && now - last_hit_se_ms >= 150.0) {
+        last_hit_se_ms = now;
+        play_se("story_se_boss_knock", 0.9f);
+    }
+    if (judgment != Judgments::BAD) {
+        return;
+    }
+    if (now - last_miss_se_ms >= 300.0) {
+        last_miss_se_ms = now;
+        play_se("story_se_miss", 0.7f);
     }
     // the enemy takes a little sound back, unless a cowbell charm is held
     if (story_data::save().charm <= 0) {
@@ -728,15 +819,29 @@ void StoryGameScreen::on_battle_note(const Note& note, Judgments judgment) {
 
 void StoryGameScreen::initialize_chart(const fs::path& song) {
     ended = false;
+    prev_boss_hp = -1;
     BattleGameScreen::initialize_chart(song);
 }
 
 void StoryGameScreen::on_screen_start() {
     BattleGameScreen::on_screen_start();
+    load_story_sounds();
+    play_se(global_data.story_battle.boss ? "story_se_shadow" : "story_se_battle_start");
 }
 
 std::optional<Screens> StoryGameScreen::update() {
     auto next = BattleGameScreen::update();
+    // Enemy HP milestones: a knock at half, a heavier land at a quarter.
+    const int hp = boss_hp_value();
+    const int hp_max = boss_hp_max_value();
+    if (prev_boss_hp >= 0 && hp_max > 0 && hp < prev_boss_hp) {
+        if (prev_boss_hp > hp_max / 2 && hp <= hp_max / 2 && hp > 0) {
+            play_se("story_se_boss_knock");
+        } else if (prev_boss_hp > hp_max / 4 && hp <= hp_max / 4 && hp > 0) {
+            play_se("story_se_boss_land");
+        }
+    }
+    prev_boss_hp = hp;
     if (!ended && !players.empty() && clock.position() >= players[0]->end_time) {
         ended = true;
         global_data.story_battle.won = boss_hp_value() <= 0;
