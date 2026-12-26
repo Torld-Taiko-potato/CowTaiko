@@ -235,6 +235,14 @@ void Player::spawn_ending_anim(Background* background) {
     if (!gauge.has_value() && !dan_gauge) {
         return;
     }
+    // A screen that plays its own ending (enso_battle / story) must not
+    // hear this one's clear/FC/fail sounds and voice at all: constructing
+    // the animation already plays them, so bail out before that.
+    // Normal play never sets skip_ending_anim and is unaffected.
+    if (skip_ending_anim) {
+        ending_anim.reset();
+        return;
+    }
     bool is_clear = dan_gauge ? dan_gauge->get_is_clear() : gauge->get_is_clear();
     const char* kind;
     if (!is_clear) {
@@ -250,10 +258,6 @@ void Player::spawn_ending_anim(Background* background) {
     }
     if (ending_background && ending_background->wants_handle_ending()) {
         ending_background->handle_ending(player_num, kind);
-    }
-    // a screen that plays its own ending would otherwise also hear this one's sounds and voice
-    if (skip_ending_anim) {
-        ending_anim.reset();
     }
 }
 

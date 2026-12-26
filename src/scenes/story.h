@@ -16,6 +16,7 @@ private:
     enum class State {
         Map,
         Dialogue,
+        BattleIntro,
         Shop,
         Branch,
         BadEnd,
@@ -27,7 +28,7 @@ private:
     // Scene transitions fade out to black, swap the scene at the darkest
     // point, then fade back in (user request).
     enum class FadePhase { None, Out, In };
-    enum class Pending { None, EnterNode, Advance, Battle, ToMap, ToCleared, ExitEntry };
+    enum class Pending { None, EnterNode, Advance, Battle, ToBattleIntro, ToMap, ToCleared, ExitEntry };
     FadePhase fade_phase = FadePhase::None;
     Pending pending = Pending::None;
     int pending_next = -1;
@@ -62,6 +63,10 @@ private:
 
     void draw_map();
     void draw_dialogue();
+    void draw_battle_intro();
+    // Cached for the battle-intro panel (parsed from the .tja once).
+    std::string intro_song_title;
+    int intro_song_level = -1;
     void draw_shop();
     void draw_branch();
     void draw_bad_end();
@@ -82,6 +87,8 @@ public:
 class StoryGameScreen : public BattleGameScreen {
 private:
     bool ended = false;
+    int good_count = 0;
+    int miss_count = 0;
     int prev_boss_hp = -1;
     double last_hit_se_ms = 0;
     double last_miss_se_ms = 0;
@@ -93,6 +100,7 @@ protected:
     Modifiers get_player_modifiers(PlayerNum pn) override;
     bool records_battle() const override { return false; }
     void on_battle_note(const Note& note, Judgments judgment) override;
+    void draw_battle_hud() override;
 
 public:
     StoryGameScreen() : BattleGameScreen() {}

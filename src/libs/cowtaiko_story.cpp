@@ -132,9 +132,17 @@ namespace cowtaiko::story {
                 node.next = json_int(value, "next", -1);
                 node.enemy = json_string(value, "enemy");
                 node.boss = json_bool(value, "boss", false);
+                node.scripted_lose = json_bool(value, "scriptedLose", false);
                 node.enemy_hp = json_int(value, "enemyHp", 300);
                 node.song = json_string(value, "song");
                 node.difficulty = json_int(value, "difficulty", 1);
+                auto win_it2 = value.FindMember("winCondition");
+                if (win_it2 != value.MemberEnd() && win_it2->value.IsObject()) {
+                    node.win_type = json_string(win_it2->value, "type", node.win_type);
+                    node.win_max_miss = json_int(win_it2->value, "maxMiss", node.win_max_miss);
+                    node.win_min_good = json_int(win_it2->value, "minGood", node.win_min_good);
+                    node.win_label = json_string(win_it2->value, "label");
+                }
                 node.exp_reward = json_int(value, "exp", 30);
                 node.coin_reward = json_int(value, "coins", 10);
                 node.choice_a = json_string(value, "choiceA");
@@ -173,16 +181,33 @@ namespace cowtaiko::story {
             chapter.number = 1;
             chapter.title = "第1章　奪われた朝の音";
             {
+                // Prologue tutorial battle: a scripted loss against the
+                // black shadow, before chapter 1 proper.
+                Node node;
+                node.id = -1;
+                node.type = NodeType::Battle;
+                node.title = "プロローグ　音を奪う影";
+                node.map_x = 0.04f; node.map_y = 0.62f; node.next = 0;
+                node.enemy = "黒い影"; node.boss = true; node.scripted_lose = true;
+                node.enemy_hp = 9999; node.difficulty = 3;
+                node.song = "cowtaiko/story-songs/Zetsubo e no Toccata/Zetsubo e no Toccata.tja";
+                node.win_type = "lose"; node.win_label = "？？？";
+                node.exp_reward = 0; node.coin_reward = 0;
+                node.lines = {{"ナレーション", "牛の国モーランド。音は、みんなの宝物だった"}, {"player", "あれれ？　太鼓の音が消えていくドン…！"}, {"黒い影", "音は、いただく"}, {"player", "待つドン！　音を返すドン！"}, {"ナレーション", "ドンとカッで演奏しよう。良・可で敵にダメージ！"}, {"ナレーション", "必殺技ゲージがたまると、大きなダメージだよ"}, {"黒い影", "では、演奏で勝負だ"}};
+                node.win_lines = {{"player", "うう…音、全部持っていかれちゃったドン…"}, {"黒い影", "まだ、始まったばかりだ"}, {"モコ", "モー！　だいじょうぶモー！？"}, {"player", "きみはだれドン？"}, {"モコ", "ぼく、モコ。村の子牛だモー"}, {"モコ", "音を取り戻す旅、一緒に行こうモー！"}};
+                chapter.nodes.push_back(std::move(node));
+            }
+            {
                 Node node;
                 node.id = 0;
                 node.type = NodeType::Battle;
                 node.title = "地点1 モー村はずれの牧草原";
                 node.map_x = 0.08f; node.map_y = 0.86f; node.next = 1;
                 node.enemy = "偵察兵ムート"; node.boss = false;
-                node.enemy_hp = 100; node.difficulty = 0;
+                node.enemy_hp = 100; node.difficulty = 2; node.song = "cowtaiko/story-songs/Natsumatsuri/Natsumatsuri Jitterin Jinn.tja";
                 node.exp_reward = 30; node.coin_reward = 20;
-                node.lines = {{"モコ", "モー！　だれかいるモー！"}, {"モコ", "ぼく、モコ。村の子牛だモー"}, {"player", "太鼓の音が、聞こえないね"}, {"モコ", "音、ぜんぶ消えちゃったモー"}, {"モコ", "村の鐘も、鳴らなくなったモー"}, {"player", "太鼓を取り戻せば、戻るのかな"}, {"モコ", "うん！　いっしょに行こうモー！"}, {"ムート", "へいへい、音ちょうだい"}};
-                node.win_lines = {{"ムート", "うわー！　音が返ってきたモー！"}, {"モコ", "やった！　太鼓、すごいモー！"}, {"player", "よし、村に行こう"}, {"モコ", "モー村はあっちモー！"}};
+                node.lines = {{"モコ", "モー！　だれかいるモー！"}, {"モコ", "ぼく、モコ。村の子牛だモー"}, {"player", "太鼓の音が聞こえないドンね…"}, {"モコ", "音、ぜんぶ消えちゃったモー"}, {"モコ", "村の鐘も、鳴らなくなったモー"}, {"player", "太鼓を叩けば、音は戻るドンかな？"}, {"モコ", "うん！　いっしょに行こうモー！"}, {"ムート", "へいへい、音ちょうだい"}};
+                node.win_lines = {{"ムート", "うわー！　音が返ってきたモー！"}, {"モコ", "やった！　太鼓、すごいモー！"}, {"player", "よーし、村に行くドン！"}, {"モコ", "モー村はあっちモー！"}};
                 chapter.nodes.push_back(std::move(node));
             }
             {
@@ -191,7 +216,7 @@ namespace cowtaiko::story {
                 node.type = NodeType::Dialogue;
                 node.title = "地点2 モー村広場";
                 node.map_x = 0.26f; node.map_y = 0.74f; node.next = 2;
-                node.lines = {{"モー村長", "あら、旅のお客さん"}, {"モー村長", "うちの村、音が消えてねえ"}, {"player", "音奪軍団の仕業ですか"}, {"モー村長", "鐘の音まで持って行かれたよ"}, {"ウシオ", "（小さく）モー……出ない……"}, {"モコ", "村長！　太鼓の人が来たモー！"}, {"モー村長", "その太鼓で、助けておくれ"}, {"player", "任せてください"}, {"モー村長", "店で準備もできるよ"}, {"モー村長", "Cowコインで買えるんだ"}, {"モコ", "ぼく、店の前で待ってるモー！"}};
+                node.lines = {{"モー村長", "あら、旅のお客さん"}, {"モー村長", "うちの村、音が消えてねえ"}, {"player", "音奪軍団のしわざドンか！？"}, {"モー村長", "鐘の音まで持って行かれたよ"}, {"ウシオ", "（小さく）モー……出ない……"}, {"モコ", "村長！　太鼓の人が来たモー！"}, {"モー村長", "その太鼓で、助けておくれ"}, {"player", "まかせるドン！　どんどん叩くドン！"}, {"モー村長", "店で準備もできるよ"}, {"モー村長", "Cowコインで買えるんだ"}, {"モコ", "ぼく、店の前で待ってるモー！"}};
                 chapter.nodes.push_back(std::move(node));
             }
             {
@@ -208,7 +233,7 @@ namespace cowtaiko::story {
                 node.type = NodeType::Dialogue;
                 node.title = "地点2 モー村広場";
                 node.map_x = 0.48f; node.map_y = 0.72f; node.next = 4;
-                node.lines = {{"モー村長", "鐘は牛鈴の丘に運ばれたよ"}, {"player", "取り戻しに行きます"}, {"モコ", "ぼくも行くモー！"}};
+                node.lines = {{"モー村長", "鐘は牛鈴の丘に運ばれたよ"}, {"player", "取り戻しに行くドン！"}, {"モコ", "ぼくも行くモー！"}};
                 chapter.nodes.push_back(std::move(node));
             }
             {
@@ -218,10 +243,10 @@ namespace cowtaiko::story {
                 node.title = "地点3 牛鈴の丘";
                 node.map_x = 0.6f; node.map_y = 0.6f; node.next = 5;
                 node.enemy = "ムートと兵士たち"; node.boss = false;
-                node.enemy_hp = 180; node.difficulty = 1;
+                node.enemy_hp = 180; node.difficulty = 2; node.song = "cowtaiko/story-songs/Sotsu Omeshiki/Sotsu Omeshiki.tja";
                 node.exp_reward = 60; node.coin_reward = 50;
-                node.lines = {{"兵士", "この鐘、軍団の宝物庫へ！"}, {"モコ", "村の鐘だモー！　返してモー！"}, {"player", "音はみんなのものだよ"}, {"兵士", "返してほしければ、演奏で勝負！"}};
-                node.win_lines = {{"兵士", "鐘の音が……戻ってきた！"}, {"モコ", "チン！　いい音モー！"}, {"player", "この音が村に戻るんだ"}, {"兵士", "軍団には言わないでモー……"}, {"モコ", "店でお守り買おうモー！"}};
+                node.lines = {{"兵士", "この鐘、軍団の宝物庫へ！"}, {"モコ", "村の鐘だモー！　返してモー！"}, {"player", "音はみんなのものドン！"}, {"兵士", "返してほしければ、演奏で勝負！"}};
+                node.win_lines = {{"兵士", "鐘の音が……戻ってきた！"}, {"モコ", "チン！　いい音モー！"}, {"player", "この音が村に戻るドンね！"}, {"兵士", "軍団には言わないでモー……"}, {"モコ", "店でお守り買おうモー！"}};
                 chapter.nodes.push_back(std::move(node));
             }
             {
@@ -231,10 +256,10 @@ namespace cowtaiko::story {
                 node.title = "地点4 静まり返った森の入口";
                 node.map_x = 0.72f; node.map_y = 0.7f; node.next = 6;
                 node.enemy = "ムート（再戦）"; node.boss = false;
-                node.enemy_hp = 250; node.difficulty = 1;
+                node.enemy_hp = 250; node.difficulty = 2; node.song = "cowtaiko/story-songs/Minuet/Minuet.tja";
                 node.exp_reward = 80; node.coin_reward = 70;
-                node.lines = {{"モコ", "森、しーんとしてるモー……"}, {"player", "怖いなら、後ろにいて"}, {"モコ", "やだ！　ぼくも戦うモー！"}, {"モコ", "おなかは、すいたモー"}, {"player", "戦い終わったら、食べよう"}, {"ムート", "また会ったね！　今度は負けないモー！"}};
-                node.win_lines = {{"ムート", "音って、返されるとうれしいんだね……"}, {"モコ", "ほら！　森の音、戻ったモー！"}, {"player", "よし、塔の前に行こう"}, {"ムート", "将軍は塔の奥だモー。気をつけて！"}};
+                node.lines = {{"モコ", "森、しーんとしてるモー……"}, {"player", "こわかったら、後ろにいるドン！"}, {"モコ", "やだ！　ぼくも戦うモー！"}, {"モコ", "おなかは、すいたモー"}, {"player", "勝ったら、たくさん食べるドン！"}, {"ムート", "また会ったね！　今度は負けないモー！"}};
+                node.win_lines = {{"ムート", "音って、返されるとうれしいんだね……"}, {"モコ", "ほら！　森の音、戻ったモー！"}, {"player", "よーし、塔の前まで行くドン！"}, {"ムート", "将軍は塔の奥だモー。気をつけて！"}};
                 chapter.nodes.push_back(std::move(node));
             }
             {
@@ -244,10 +269,11 @@ namespace cowtaiko::story {
                 node.title = "地点5 奪われた鐘の塔前";
                 node.map_x = 0.84f; node.map_y = 0.56f; node.next = 7;
                 node.enemy = "グルモー将軍"; node.boss = true;
-                node.enemy_hp = 400; node.difficulty = 2;
+                node.enemy_hp = 400; node.difficulty = 3; node.song = "cowtaiko/story-songs/HappySynthesizer/ハッピーシンセサイザ (Cover).tja";
+                node.win_type = "good"; node.win_min_good = 100;
                 node.exp_reward = 150; node.coin_reward = 150;
-                node.lines = {{"モコ", "瓶の中、音がいっぱいモー！"}, {"player", "全部、村の音だ"}, {"グルモー将軍", "止まれ！　そこまでだ！"}, {"グルモー将軍", "静寂作戦は、もうすぐ完成だ！"}, {"player", "音を返してください"}, {"グルモー将軍", "演奏で勝てば、返してやる！"}, {"モコ", "主人公、がんばってモー！"}};
-                node.win_lines = {{"グルモー将軍", "ぐぬぬ……こんな音だったとは……"}, {"グルモー将軍", "音は、返してやる。持って行け！"}, {"モコ", "やった！　村の音が戻るモー！"}, {"player", "ありがとう。……でも、なぜ奪ったの"}, {"グルモー将軍", "命令だ。黒い影様の命令だ"}, {"グルモー将軍", "詳しいことは、わからん"}, {"モコ", "黒い影……だれモー？"}, {"player", "次の章で、調べよう"}};
+                node.lines = {{"モコ", "瓶の中、音がいっぱいモー！"}, {"player", "全部、村の音ドン！"}, {"グルモー将軍", "止まれ！　そこまでだ！"}, {"グルモー将軍", "静寂作戦は、もうすぐ完成だ！"}, {"player", "音を返すドン！　今すぐドン！"}, {"グルモー将軍", "演奏で勝てば、返してやる！"}, {"モコ", "主人公、がんばってモー！"}};
+                node.win_lines = {{"グルモー将軍", "ぐぬぬ……こんな音だったとは……"}, {"グルモー将軍", "音は、返してやる。持って行け！"}, {"モコ", "やった！　村の音が戻るモー！"}, {"player", "ありがとうドン！　…でも、なんで奪ったドン？"}, {"グルモー将軍", "命令だ。黒い影様の命令だ"}, {"グルモー将軍", "詳しいことは、わからん"}, {"モコ", "黒い影……だれモー？"}, {"player", "次の場所で調べるドン！"}};
                 chapter.nodes.push_back(std::move(node));
             }
             {
@@ -256,7 +282,7 @@ namespace cowtaiko::story {
                 node.type = NodeType::Goal;
                 node.title = "地点6 モー村広場";
                 node.map_x = 0.94f; node.map_y = 0.78f; node.next = -1;
-                node.lines = {{"モー村長", "鐘の音が戻ったよ！"}, {"ウシオ", "モー！　声が出るモー！"}, {"村人", "ありがとう！　旅のお客さん！"}, {"モコ", "村のみんな、うれしそうモー！"}, {"player", "よかった"}, {"モー村長", "次の音は、森の奥だそうだよ"}, {"モー村長", "子牛たちの声が消えているんだ"}, {"player", "行こう、モコ"}, {"モコ", "うん！　次もいっしょモー！"}, {"黒い影", "任せて……か"}};
+                node.lines = {{"モー村長", "鐘の音が戻ったよ！"}, {"ウシオ", "モー！　声が出るモー！"}, {"村人", "ありがとう！　旅のお客さん！"}, {"モコ", "村のみんな、うれしそうモー！"}, {"player", "やったドン！　よかったドン！"}, {"モー村長", "次の音は、森の奥だそうだよ"}, {"モー村長", "子牛たちの声が消えているんだ"}, {"player", "行くドン、モコ！"}, {"モコ", "うん！　次もいっしょモー！"}, {"黒い影", "任せて……か"}};
                 chapter.nodes.push_back(std::move(node));
             }
             return chapter;
@@ -441,6 +467,25 @@ namespace cowtaiko::story {
         // Deterministic auto-pick so each battle node gets a stable chart.
         const size_t index = static_cast<size_t>(std::abs(node.id * 7 + node.difficulty)) % charts.size();
         return charts[index];
+    }
+
+    std::string win_condition_label(const Node& node) {
+        if (!node.win_label.empty()) {
+            return node.win_label;
+        }
+        if (node.win_type == "lose" || node.scripted_lose) {
+            return "？？？";
+        }
+        if (node.win_type == "good" && node.win_min_good >= 0) {
+            return "良を" + std::to_string(node.win_min_good) + "個以上出して完奏！";
+        }
+        if (node.win_type == "hp_good" && node.win_min_good >= 0) {
+            return "敵のHPを0にして、良を" + std::to_string(node.win_min_good) + "個以上出して完奏！";
+        }
+        if (node.win_type == "hp_miss" && node.win_max_miss >= 0) {
+            return "敵のHPを0にして、不可" + std::to_string(node.win_max_miss) + "以下で完奏！";
+        }
+        return "敵のHPを0にして完奏！";
     }
 
 } // namespace cowtaiko::story

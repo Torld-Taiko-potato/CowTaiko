@@ -35,6 +35,7 @@ namespace cowtaiko {
         Dan,
         Coin,
         Date,
+        Story,
     };
 
     struct UnlockCondition {
@@ -45,6 +46,7 @@ namespace cowtaiko {
         int price = 0;          // coin price
         std::string from;       // date period start, YYYY-MM-DD, empty = open
         std::string to;         // date period end, YYYY-MM-DD, empty = open
+        int chapter = 0;       // story chapter that must be cleared
     };
 
     struct ChartUnlockDef {
@@ -64,6 +66,7 @@ namespace cowtaiko {
         std::map<std::string, int> cleared;                // song key -> max difficulty cleared
         std::map<std::string, int> full_combo;             // song key -> max difficulty full-comboed
         std::vector<std::string> dan_clears;               // dan course titles passed
+        std::vector<int> story_clears;                     // story chapters cleared
         std::vector<std::string> titles;                   // earned title ids, in earning order
         std::string current_title;                         // title id shown in song select
     };
@@ -130,6 +133,8 @@ namespace cowtaiko {
                                      bool full_combo);
     // Records a dan pass (any mode) and returns newly earned title names.
     std::vector<std::string> record_dan_clear(const std::string& dan_title);
+    // Records a story chapter clear (unlocks story-condition charts).
+    void record_story_clear(int chapter);
     // Earns every title whose condition now holds; returns the new names.
     std::vector<std::string> check_titles(const std::string& today);
     // The most recent grant, for the result screen. Consumed on read.

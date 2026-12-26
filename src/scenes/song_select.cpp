@@ -1,5 +1,6 @@
 #include "song_select.h"
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <string_view>
@@ -22,7 +23,7 @@ namespace {
     // The locked official song under the cursor, with its definition; empty
     // outside official mode or when the song is playable.
     std::optional<cowtaiko::ChartUnlockDef> locked_current_song(SongBox* song) {
-        if (song == nullptr || !official_mode()) {
+        if (song == nullptr) {
             return std::nullopt;
         }
         const auto keys =
@@ -30,7 +31,16 @@ namespace {
         if (!cowtaiko::is_locked(keys, cowtaiko::today_string())) {
             return std::nullopt;
         }
-        return cowtaiko::unlock_def_for(keys);
+        auto def = cowtaiko::unlock_def_for(keys);
+        // Outside official mode only story-condition charts stay locked
+        // (e.g. the chapter boss song in the creative folder).
+        if (!official_mode() && def &&
+            std::ranges::none_of(def->conditions, [](const cowtaiko::UnlockCondition& cond) {
+                return cond.type == cowtaiko::UnlockConditionType::Story;
+            })) {
+            return std::nullopt;
+        }
+        return def;
     }
 
 } // namespace

@@ -213,6 +213,8 @@ void BattleGameScreen::start_battle() {
     skill_lands_ms.reset();
     gogo = false;
     skill_slots = setup.skill_slots;
+    story_enemy = setup.story_enemy;
+    skill_damage = setup.skill_damage;
     ended = false;
     boss_hp = setup.boss_hp;
     field.clear();
@@ -228,7 +230,7 @@ void BattleGameScreen::announce_battle() {
     if (!overlay_active()) {
         return;
     }
-    overlay->reset(JudgePos::X, JudgePos::Y, stage, orbs, best_power);
+    overlay->reset(JudgePos::X, JudgePos::Y, stage, orbs, best_power, story_enemy);
     const double now = get_current_ms();
     if (boss) {
         overlay->boss(now, boss_hp, boss_hp_max);
@@ -306,7 +308,18 @@ void BattleGameScreen::on_note(const Note& note, Judgments judgment) {
         return;
     }
     on_battle_note(note, judgment);
-    const BattleHit hit = battle_note_damage(attack, judgment, rng);
+    // Story battles use their own weakened damage formula instead of the
+    // enso one: GOOD 2 / OK 1, big notes +2, plus the level/bachi bonus
+    // carried in `attack`. The displayed number is this exact damage.
+    BattleHit hit;
+    if (!story_enemy.empty()) {
+        if (judgment != Judgments::BAD) {
+            const bool big = note.type == NoteType::DON_L || note.type == NoteType::KAT_L;
+            hit.damage = (judgment == Judgments::GOOD ? 2 : 1) + (big ? 2 : 0) + attack;
+        }
+    } else {
+        hit = battle_note_damage(attack, judgment, rng);
+    }
     if (hit.damage == 0) {
         return;
     }
@@ -347,7 +360,7 @@ void BattleGameScreen::update_battle() {
     const double now = get_current_ms();
     const int rolls = players[0]->result().drumroll;
     for (; rolls_seen < rolls; ++rolls_seen) {
-        const int damage = battle_roll_damage(attack, rng);
+        const int damage = story_enemy.empty() ? battle_roll_damage(attack, rng) : 1;
         deal(damage);
         if (overlay_active()) {
             overlay->roll_hit(now, damage);
@@ -355,7 +368,7 @@ void BattleGameScreen::update_battle() {
     }
     if (skill_lands_ms && now >= *skill_lands_ms) {
         skill_lands_ms.reset();
-        deal(attack * BATTLE_SKILL_ATTACKS, true);
+        deal(skill_damage > 0 ? skill_damage : attack * BATTLE_SKILL_ATTACKS, true);
     }
     if (!ended && clock.position() >= players[0]->end_time) {
         ended = true;
@@ -420,6 +433,7 @@ void BattleGameScreen::draw() {
     overlay->draw_cutin(ms);
 
     draw_players();
+    draw_battle_hud();
     overlay->draw_front(ms);
     // hide_gauge leaves the hit notes' arcs to the screen
     players[0]->draw_arcs();

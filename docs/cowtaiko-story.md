@@ -81,14 +81,55 @@ enso_battle側の素材を使う。
 - 章クリア: `battle_result/se_complete.ogg`＋`result/crown.ogg`
 - バトル開始: 通常敵は `campaign/kinotake_se_tsuzumi.ogg`＋
   開始ボイス `song_select/voice_start_song_1p.ogg`（始まるドン！）、
+  ステージクリア時は `battle_result/vo_stage_don.ogg`（次のステージに進めるよ！）、
   ボスは `song_select/battle_story/se_boss_title.ogg`＋
   `song_select/voice_battle_begin.ogg`
 - ノーツ速度は通常演奏のモディファイア設定をそのまま使う
   （enso_battle側のsubdiffは持ち込まない）
-- 攻撃力はenso_battleと同じスケール（Lv1で30）。敵HPは
-  story.jsonの値×4で出し、表示ダメージ＝HP減少量になる
+- ダメージ計算はストーリー専用に差し替え（良2／可1、大音符+2、
+  レベル・バチ強化ボーナス加算、連打1、必殺技20+ボーナス×5）。
+  enso_battleの攻撃力スケール（Lv1=30）では敵が約13打で溶けたため
+  プレイヤーを弱体化した。敵HPはstory.jsonの値そのまま、
+  表示ダメージ＝HP減少量。不可時の敵HP回復は+1
 - バトル中: ヒット／スキル／ボス演出のSEはenso_battle側
   （`game/enso_battle/`）がそのまま鳴る。ストーリー側は不足分だけ
   足す。大音符の良で `se_boss_knock.ogg`（150ms間引き）、不可で
   `se_boss_shake.ogg`（300ms間引き）、敵HP半分で `se_boss_knock.ogg`、
   4分の1で `se_boss_land.ogg`。
+
+## バトル曲と倒せる条件（第1章）
+
+セリフパートが終わると、曲名・難易度・倒せる条件を書いたパネルを出し、
+ドンで演奏スタートする（戻るキーでマップへ）。条件はバトルごとに
+`cowtaiko/story.json` の `winCondition` で設定する:
+
+- `{"type":"hp"}` … 敵HPを0にすれば倒せる（通常敵）
+- `{"type":"good","minGood":100}` … 良の数100以上で倒せる（ボス）
+- `{"type":"hp_good","minGood":N}` / `{"type":"hp_miss","maxMiss":N}` も可。
+  `label` を書くとパネル表示文を上書きできる。
+
+第1章の割り当て（この順）: 地点1ムート=夏祭り（松）、
+牛鈴の丘=そつおめしき（松）、森の入口ムート再戦=メヌエット（松）、
+グルモー将軍=Xa（鬼、良100以上）。曲ファイルは本家譜面フォルダから
+`cowtaiko/story-songs/` へコピーしたローカル配置で、git管理外
+（公式曲をコミットしない）。元フォルダは変更していない。
+
+エントリーの「ストーリー」ボード左側の説明文は、他のモードと同じく
+スキン `text_config.json` の `entry_story_desc`（＋`entry_story`）で出す。
+スキン再取得で上書きされる点に注意（バックアップは cowtaiko-local）。
+- バトル画面下のキャラは、女の子（アミティエ）の代わりにモコ、
+  enso側ボスの代わりにストーリーの敵（ムート／グルモー将軍）を出す
+  （スキン `Scripts/game/enso_battle.lua` の story 分岐。スキン再取得で
+  上書きされる点に注意、バックアップは cowtaiko-local）。
+  必殺技ゲージは残し、発動で敵に必殺技ダメージが入る。
+  ボスライフと連打表示が被らないよう、ストーリーでは連打表示を下げ、
+  敵名・HP・条件表示はボスゲージの右に置く。
+  演奏終了後のフルコンボボイス等（enso側ボイス・通常演奏の終了演出）は
+  ストーリーでは流さない（通常演奏側には影響なし）。
+- 第1章の前にプロローグ（チュートリアル負けイベント戦、黒い影戦、
+  夏祭り松を流用）を追加。`scriptedLose` で必ず負け、報酬・連敗なしで
+  敗北後会話から第1章へ進む。パネルの倒せる条件は「？？？」表示。
+- プロローグ曲は絶望へのトッカータ（表＝おに）、第1章ボス曲は
+  ハッピーシンセサイザ (Cover)（おに、良100以上条件）。
+  ボス曲は第1章クリアで通常選曲（創作譜面）でも解禁される
+  （unlock.json の story 条件、docs/cowtaiko-unlock.md）。

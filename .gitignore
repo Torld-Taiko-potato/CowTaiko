@@ -68,3 +68,6 @@ YataiDON.wasm
 
 # CowTaiko official charts (local copy, separate repo)
 /CowTaikoOfficial/
+
+# CowTaiko story battle songs (local copies of official charts, do not commit)
+/cowtaiko/story-songs/

@@ -3,6 +3,82 @@
   "title": "第1章　奪われた朝の音",
   "nodes": [
     {
+      "id": -1,
+      "type": "battle",
+      "title": "プロローグ　音を奪う影",
+      "mapX": 0.04,
+      "mapY": 0.62,
+      "next": 0,
+      "enemy": "黒い影",
+      "boss": true,
+      "scriptedLose": true,
+      "enemyHp": 9999,
+      "difficulty": 3,
+      "exp": 0,
+      "coins": 0,
+      "song": "cowtaiko/story-songs/Zetsubo e no Toccata/Zetsubo e no Toccata.tja",
+      "winCondition": {
+        "type": "lose",
+        "label": "？？？"
+      },
+      "lines": [
+        {
+          "speaker": "ナレーション",
+          "text": "牛の国モーランド。音は、みんなの宝物だった"
+        },
+        {
+          "speaker": "player",
+          "text": "あれれ？　太鼓の音が消えていくドン…！"
+        },
+        {
+          "speaker": "黒い影",
+          "text": "音は、いただく"
+        },
+        {
+          "speaker": "player",
+          "text": "待つドン！　音を返すドン！"
+        },
+        {
+          "speaker": "ナレーション",
+          "text": "ドンとカッで演奏しよう。良・可で敵にダメージ！"
+        },
+        {
+          "speaker": "ナレーション",
+          "text": "必殺技ゲージがたまると、大きなダメージだよ"
+        },
+        {
+          "speaker": "黒い影",
+          "text": "では、演奏で勝負だ"
+        }
+      ],
+      "winLines": [
+        {
+          "speaker": "player",
+          "text": "うう…音、全部持っていかれちゃったドン…"
+        },
+        {
+          "speaker": "黒い影",
+          "text": "まだ、始まったばかりだ"
+        },
+        {
+          "speaker": "モコ",
+          "text": "モー！　だいじょうぶモー！？"
+        },
+        {
+          "speaker": "player",
+          "text": "きみはだれドン？"
+        },
+        {
+          "speaker": "モコ",
+          "text": "ぼく、モコ。村の子牛だモー"
+        },
+        {
+          "speaker": "モコ",
+          "text": "音を取り戻す旅、一緒に行こうモー！"
+        }
+      ]
+    },
+    {
       "id": 0,
       "type": "battle",
       "title": "地点1 モー村はずれの牧草原",
@@ -11,10 +87,13 @@
       "next": 1,
       "enemy": "偵察兵ムート",
       "enemyHp": 100,
-      "difficulty": 0,
+      "difficulty": 2,
       "exp": 30,
       "coins": 20,
-      "song": "",
+      "song": "cowtaiko/story-songs/Natsumatsuri/Natsumatsuri Jitterin Jinn.tja",
+      "winCondition": {
+        "type": "hp"
+      },
       "lines": [
         {
           "speaker": "モコ",
@@ -26,7 +105,7 @@
         },
         {
           "speaker": "player",
-          "text": "太鼓の音が、聞こえないね"
+          "text": "太鼓の音が聞こえないドンね…"
         },
         {
           "speaker": "モコ",
@@ -38,7 +117,7 @@
         },
         {
           "speaker": "player",
-          "text": "太鼓を取り戻せば、戻るのかな"
+          "text": "太鼓を叩けば、音は戻るドンかな？"
         },
         {
           "speaker": "モコ",
@@ -60,7 +139,7 @@
         },
         {
           "speaker": "player",
-          "text": "よし、村に行こう"
+          "text": "よーし、村に行くドン！"
         },
         {
           "speaker": "モコ",
@@ -86,7 +165,7 @@
         },
         {
           "speaker": "player",
-          "text": "音奪軍団の仕業ですか"
+          "text": "音奪軍団のしわざドンか！？"
         },
         {
           "speaker": "モー村長",
@@ -106,7 +185,7 @@
         },
         {
           "speaker": "player",
-          "text": "任せてください"
+          "text": "まかせるドン！　どんどん叩くドン！"
         },
         {
           "speaker": "モー村長",
@@ -144,7 +223,7 @@
         },
         {
           "speaker": "player",
-          "text": "取り戻しに行きます"
+          "text": "取り戻しに行くドン！"
         },
         {
           "speaker": "モコ",
@@ -161,10 +240,13 @@
       "next": 5,
       "enemy": "ムートと兵士たち",
       "enemyHp": 180,
-      "difficulty": 1,
+      "difficulty": 2,
       "exp": 60,
       "coins": 50,
-      "song": "",
+      "song": "cowtaiko/story-songs/Sotsu Omeshiki/Sotsu Omeshiki.tja",
+      "winCondition": {
+        "type": "hp"
+      },
       "lines": [
         {
           "speaker": "兵士",
@@ -176,7 +258,7 @@
         },
         {
           "speaker": "player",
-          "text": "音はみんなのものだよ"
+          "text": "音はみんなのものドン！"
         },
         {
           "speaker": "兵士",
@@ -194,7 +276,7 @@
         },
         {
           "speaker": "player",
-          "text": "この音が村に戻るんだ"
+          "text": "この音が村に戻るドンね！"
         },
         {
           "speaker": "兵士",
@@ -215,10 +297,13 @@
       "next": 6,
       "enemy": "ムート（再戦）",
       "enemyHp": 250,
-      "difficulty": 1,
+      "difficulty": 2,
       "exp": 80,
       "coins": 70,
-      "song": "",
+      "song": "cowtaiko/story-songs/Minuet/Minuet.tja",
+      "winCondition": {
+        "type": "hp"
+      },
       "lines": [
         {
           "speaker": "モコ",
@@ -226,7 +311,7 @@
         },
         {
           "speaker": "player",
-          "text": "怖いなら、後ろにいて"
+          "text": "こわかったら、後ろにいるドン！"
         },
         {
           "speaker": "モコ",
@@ -238,7 +323,7 @@
         },
         {
           "speaker": "player",
-          "text": "戦い終わったら、食べよう"
+          "text": "勝ったら、たくさん食べるドン！"
         },
         {
           "speaker": "ムート",
@@ -256,7 +341,7 @@
         },
         {
           "speaker": "player",
-          "text": "よし、塔の前に行こう"
+          "text": "よーし、塔の前まで行くドン！"
         },
         {
           "speaker": "ムート",
@@ -274,10 +359,14 @@
       "enemy": "グルモー将軍",
       "boss": true,
       "enemyHp": 400,
-      "difficulty": 2,
+      "difficulty": 3,
       "exp": 150,
       "coins": 150,
-      "song": "",
+      "song": "cowtaiko/story-songs/HappySynthesizer/ハッピーシンセサイザ (Cover).tja",
+      "winCondition": {
+        "type": "good",
+        "minGood": 100
+      },
       "lines": [
         {
           "speaker": "モコ",
@@ -285,7 +374,7 @@
         },
         {
           "speaker": "player",
-          "text": "全部、村の音だ"
+          "text": "全部、村の音ドン！"
         },
         {
           "speaker": "グルモー将軍",
@@ -297,7 +386,7 @@
         },
         {
           "speaker": "player",
-          "text": "音を返してください"
+          "text": "音を返すドン！　今すぐドン！"
         },
         {
           "speaker": "グルモー将軍",
@@ -323,7 +412,7 @@
         },
         {
           "speaker": "player",
-          "text": "ありがとう。……でも、なぜ奪ったの"
+          "text": "ありがとうドン！　…でも、なんで奪ったドン？"
         },
         {
           "speaker": "グルモー将軍",
@@ -339,7 +428,7 @@
         },
         {
           "speaker": "player",
-          "text": "次の章で、調べよう"
+          "text": "次の場所で調べるドン！"
         }
       ]
     },
@@ -369,7 +458,7 @@
         },
         {
           "speaker": "player",
-          "text": "よかった"
+          "text": "やったドン！　よかったドン！"
         },
         {
           "speaker": "モー村長",
@@ -381,7 +470,7 @@
         },
         {
           "speaker": "player",
-          "text": "行こう、モコ"
+          "text": "行くドン、モコ！"
         },
         {
           "speaker": "モコ",

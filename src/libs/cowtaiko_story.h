@@ -51,6 +51,17 @@ namespace cowtaiko::story {
         int enemy_hp = 300;
         std::string song; // .tja path, or a title/file-name fragment to search, or "" = auto-pick
         int difficulty = 1;
+        // Win condition, set per battle in story.json "winCondition":
+        //   {"type":"hp"}                       enemy HP reaches 0
+        //   {"type":"hp_miss","maxMiss":20}     HP 0 and misses <= maxMiss
+        //   {"type":"good","minGood":100}       GOOD count >= minGood (boss)
+        // "label" overrides the panel text. Normal enemies default to
+        // "hp"; bosses are given a separate condition in the data.
+        std::string win_type = "hp";
+        int win_max_miss = -1;
+        int win_min_good = -1; // "good" / "hp_good": GOOD judgments needed
+        std::string win_label;
+        bool scripted_lose = false; // prologue tutorial battle: always lost, then story continues
         int exp_reward = 30;
         int coin_reward = 10;
         // branch: two choices, each jumps to a node id
@@ -100,5 +111,8 @@ namespace cowtaiko::story {
     // as-is, a fragment is searched in the library folders, "" auto-picks a
     // deterministic chart. Returns empty when nothing playable was found.
     fs::path resolve_song(const Node& node, const std::vector<fs::path>& library_roots);
+
+    // Panel text for a battle node's win condition (win_label wins).
+    std::string win_condition_label(const Node& node);
 
 } // namespace cowtaiko::story

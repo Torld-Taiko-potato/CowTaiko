@@ -60,13 +60,21 @@ protected:
         int moves = 1;
         bool hacchake = false;
         std::vector<int> skill_slots;
+        // story mode: overlay draws this story enemy / Moko instead of
+        // the enso_battle boss / partner ("enemy_cow" / "enemy_boss")
+        std::string story_enemy;
+        int skill_damage = 0; // 0 = attack * BATTLE_SKILL_ATTACKS (enso)
     };
     virtual Setup battle_setup() const;
     // false: local battle only -- no status fetch, no result submission
     virtual bool records_battle() const { return true; }
     virtual void on_battle_note(const Note&, Judgments) {}
+    // Drawn under the overlay front layer (end banner etc.), so HUD
+    // text is covered by the closing curtain like everything else.
+    virtual void draw_battle_hud() {}
     void heal_boss(int amount);
     int boss_hp_value() const { return boss_hp; }
+    int battle_power_value() const { return total_damage / 10; }
     int boss_hp_max_value() const { return boss_hp_max; }
 
 private:
@@ -94,6 +102,8 @@ private:
     int kills = 0;
     std::optional<double> skill_lands_ms;
     std::vector<int> skill_slots;
+    std::string story_enemy;
+    int skill_damage = 0;
     bool ended = false;
     bool gogo = false;
 

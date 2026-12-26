@@ -1,4 +1,4 @@
-﻿#include "box_manager.h"
+#include "box_manager.h"
 
 #include <algorithm>
 #include <cmath>
@@ -88,7 +88,7 @@ void BoxManager::build_board_list() {
     static constexpr BoardDef boards[] = {
         {Screens::AI_SELECT, "entry_ai_battle", "ai_support_menu"},
         {Screens::ONLINE_SELECT, "entry_online_battle", "ai_section_result"},
-        {Screens::BATTLE_SELECT, "entry_enso_battle", "enso_battle", SCO::DISABLE_ENSO_BATTLE},
+        // CowTaiko: no standalone enso battle board (story uses it)
         {Screens::PRACTICE_SELECT, "entry_practice"},
         {Screens::ENTRY, "entry_costume", nullptr, SCO::DISABLE_CHARA_3D, true},
         {Screens::REWARD_SHOP, "entry_shop", "reward_shop", SCO::DISABLE_REWARD_SHOP},

@@ -73,6 +73,8 @@ namespace cowtaiko {
                 cond.type = UnlockConditionType::Coin;
             } else if (type == "date") {
                 cond.type = UnlockConditionType::Date;
+            } else if (type == "story") {
+                cond.type = UnlockConditionType::Story;
             } else {
                 log_line("CowTaiko unlock: unknown condition type '" + type + "' in " + source.string() +
                          ", ignoring");
@@ -84,6 +86,7 @@ namespace cowtaiko {
             cond.price = json_int(value, "price", 0);
             cond.from = json_string(value, "from");
             cond.to = json_string(value, "to");
+            cond.chapter = json_int(value, "chapter", 0);
             return cond;
         }
 
@@ -205,6 +208,8 @@ namespace cowtaiko {
                 return "段位「" + cond.dan + "」に合格";
             case UnlockConditionType::Coin:
                 return std::to_string(cond.price) + " Cowコインで購入 [F7]";
+            case UnlockConditionType::Story:
+                return "ストーリー第" + std::to_string(cond.chapter) + "章をクリア";
             case UnlockConditionType::Date: {
                 std::string text = "期間限定";
                 if (!cond.from.empty() || !cond.to.empty()) {
@@ -275,6 +280,14 @@ namespace cowtaiko {
         read_records("cleared", g_player.cleared);
         read_records("fullCombo", g_player.full_combo);
         read_strings("danClears", g_player.dan_clears);
+        {
+            auto it = doc.FindMember("storyClears");
+            if (it != doc.MemberEnd() && it->value.IsArray()) {
+                for (const auto& v : it->value.GetArray()) {
+                    if (v.IsInt()) g_player.story_clears.push_back(v.GetInt());
+                }
+            }
+        }
         read_strings("titles", g_player.titles);
         g_player.current_title = json_string(doc, "currentTitle");
     }
@@ -302,6 +315,13 @@ namespace cowtaiko {
         add_records("cleared", g_player.cleared);
         add_records("fullCombo", g_player.full_combo);
         add_strings("danClears", g_player.dan_clears);
+        {
+            rapidjson::Value array(rapidjson::kArrayType);
+            for (const int chapter : g_player.story_clears) {
+                array.PushBack(rapidjson::Value(chapter), alloc);
+            }
+            doc.AddMember("storyClears", array, alloc);
+        }
         add_strings("titles", g_player.titles);
         doc.AddMember("currentTitle", rapidjson::Value(g_player.current_title.c_str(), alloc), alloc);
 
@@ -440,6 +460,8 @@ namespace cowtaiko {
             return false; // satisfied only by purchase, which records the chart key
         case UnlockConditionType::Date:
             return (cond.from.empty() || today >= cond.from) && (cond.to.empty() || today <= cond.to);
+        case UnlockConditionType::Story:
+            return std::ranges::contains(g_player.story_clears, cond.chapter);
         }
         return false;
     }
@@ -557,6 +579,14 @@ namespace cowtaiko {
             log_line("CowTaiko unlock: dan clear recorded '" + dan_title + "'");
         }
         return check_titles(today_string());
+    }
+
+    void record_story_clear(int chapter) {
+        if (chapter > 0 && !std::ranges::contains(g_player.story_clears, chapter)) {
+            g_player.story_clears.push_back(chapter);
+            unlock_save_player_data();
+            log_line("CowTaiko unlock: story chapter " + std::to_string(chapter) + " clear recorded");
+        }
     }
 
     std::optional<GrantInfo> take_last_grant() {

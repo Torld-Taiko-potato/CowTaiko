@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 
 #include "../libs/cowtaiko_mode.h"
 #include "../libs/cowtaiko_unlock.h"
@@ -104,6 +105,57 @@ namespace {
         return text;
     }
 
+    std::string difficulty_label(int difficulty) {
+        switch (difficulty) {
+        case 0: return "かんたん（梅）";
+        case 1: return "ふつう（竹）";
+        case 2: return "むずかしい（松）";
+        case 3: return "おに（鬼）";
+        case 4: return "おに（裏）";
+        default: return "難易度" + std::to_string(difficulty);
+        }
+    }
+
+    // Song title (TITLEJA preferred) and star level for the node's course,
+    // read from the .tja header for the battle-intro panel.
+    void song_info(const fs::path& song, int difficulty, std::string& title, int& level) {
+        title = song.stem().string();
+        level = -1;
+        std::ifstream in(song);
+        if (!in) {
+            return;
+        }
+        static const char* COURSES[] = {"Easy", "Normal", "Hard", "Oni", "Edit"};
+        const std::string want = difficulty >= 0 && difficulty < 5 ? COURSES[difficulty] : "";
+        std::string line;
+        std::string title_ja;
+        bool in_course = false;
+        while (std::getline(in, line)) {
+            if (!line.empty() && line.back() == '\r') {
+                line.pop_back();
+            }
+            auto value = [&](const char* key) -> std::string {
+                const std::string prefix = std::string(key) + ":";
+                return line.rfind(prefix, 0) == 0 ? line.substr(prefix.size()) : "";
+            };
+            if (std::string v = value("TITLEJA"); !v.empty()) {
+                title_ja = v;
+            } else if (std::string v = value("TITLE"); !v.empty() && title_ja.empty()) {
+                title = v;
+            } else if (std::string v = value("COURSE"); !v.empty()) {
+                in_course = v == want;
+            } else if (in_course) {
+                if (std::string v = value("LEVEL"); !v.empty()) {
+                    level = std::atoi(v.c_str());
+                    break;
+                }
+            }
+        }
+        if (!title_ja.empty()) {
+            title = title_ja;
+        }
+    }
+
     // Story SE: existing skin sounds reused under story_* names (temporary
     // reuse, replace before publishing like the other story assets).
     // Assignments are listed in docs/cowtaiko-story.md.
@@ -139,6 +191,8 @@ namespace {
             {"Sounds/game/enso_battle/se_boss_land.ogg", "story_se_boss_land"},
             {"Sounds/campaign/kinotake_se_tsuzumi.ogg", "story_se_battle_start"},
             {"Sounds/song_select/voice_start_song_1p.ogg", "story_se_start_voice"},
+            // vo_stage_don is "次のステージに進めるよ！", not a start voice
+            {"Sounds/battle_result/vo_stage_don.ogg", "story_se_next_stage"},
             {"Sounds/song_select/voice_battle_begin.ogg", "story_se_boss_voice"},
         };
         for (const SeDef& def : DEFS) {
@@ -170,6 +224,9 @@ void StoryScreen::on_screen_start() {
     Screen::on_screen_start();
     cowtaiko::unlock_init(cowtaiko::song_paths(*global_data.config, CowTaikoMode::Official));
     story_data::load_save();
+    if (story_data::save().chapter_cleared) {
+        cowtaiko::record_story_clear(story_data::chapter().number);
+    }
     player_name = scores_manager.player_1_data.username;
     if (player_name.empty()) {
         player_name = "旅人";
@@ -201,6 +258,10 @@ void StoryScreen::on_screen_start() {
     audio.load_sound(resolve_skin_path("Sounds/reward_shop/shop_bgm.ogg"), "story_bgm_shop");
     audio.load_sound(resolve_skin_path("Sounds/dan_result/bgm.ogg"), "story_bgm_badend");
     audio.load_sound(resolve_skin_path("Sounds/result/bgm.ogg"), "story_bgm_cleared");
+    for (const char* bgm : {"story_bgm_map", "story_bgm_dialogue", "story_bgm_shop",
+                            "story_bgm_badend", "story_bgm_cleared"}) {
+        audio.set_sound_loop(bgm, true);
+    }
     current_bgm.clear();
     update_bgm();
     fade_phase = FadePhase::In;
@@ -221,6 +282,7 @@ void StoryScreen::advance_to(int next_id) {
     active_node = -1;
     if (next_id < 0 || !story_data::chapter().find(next_id)) {
         save.chapter_cleared = true;
+        cowtaiko::record_story_clear(story_data::chapter().number);
         state = State::Cleared;
         play_se("story_se_cleared");
         play_se("story_se_crown");
@@ -260,6 +322,19 @@ std::optional<Screens> StoryScreen::run_pending() {
         }
         break;
     }
+    case Pending::ToBattleIntro: {
+        state = State::BattleIntro;
+        play_se("story_se_popup", 0.8f);
+        intro_song_title.clear();
+        intro_song_level = -1;
+        if (const story_data::Node* node = current_node()) {
+            const fs::path song = story_data::resolve_song(*node, cowtaiko::library_paths(*global_data.config));
+            if (!song.empty()) {
+                song_info(song, node->difficulty, intro_song_title, intro_song_level);
+            }
+        }
+        break;
+    }
     case Pending::ToMap:
         state = State::Map;
         break;
@@ -286,7 +361,8 @@ void StoryScreen::update_bgm() {
     switch (state) {
     case State::Map:
     case State::Branch: want = "story_bgm_map"; break;
-    case State::Dialogue: want = "story_bgm_dialogue"; break;
+    case State::Dialogue:
+    case State::BattleIntro: want = "story_bgm_dialogue"; break;
     case State::Shop: want = "story_bgm_shop"; break;
     case State::BadEnd: want = "story_bgm_badend"; break;
     case State::Cleared: want = "story_bgm_cleared"; break;
@@ -314,17 +390,36 @@ void StoryScreen::apply_battle_result() {
     const story_data::Node* node = current_node();
     story_data::SaveData& save = story_data::save();
     const bool won = global_data.story_battle.won;
+    const int power_coins = global_data.story_battle.power_coins;
+    global_data.story_battle.power_coins = 0;
     global_data.story_battle.pending_result = false;
     global_data.story_battle.active = false;
     if (!node) {
         return;
     }
+    if (node->scripted_lose) {
+        // Prologue tutorial battle: losing is the story. No rewards, no
+        // lose streak; show the after-dialogue and move on.
+        play_se("story_se_lose");
+        save.lose_streak = 0;
+        cowtaiko::add_cow_coins(power_coins);
+        story_data::store_save();
+        if (!node->win_lines.empty()) {
+            state = State::Dialogue;
+            line_index = 0;
+            message = "LOSE_EVENT:";
+            return;
+        }
+        advance_to(node->next);
+        return;
+    }
     if (won) {
         play_se(node->boss ? "story_se_win_boss" : "story_se_win");
         play_se("story_se_coin", 0.8f);
+        play_se("story_se_next_stage"); // 次のステージに進めるよ！
         save.lose_streak = 0;
         const int exp = node->exp_reward + save.exp_bonus * 10;
-        const int coins = node->coin_reward + save.coin_bonus * 5;
+        const int coins = node->coin_reward + save.coin_bonus * 5 + power_coins;
         const int levels = story_data::add_exp(exp);
         cowtaiko::add_cow_coins(coins);
         message = "勝利！ EXP+" + std::to_string(exp) + "　Cowコイン+" + std::to_string(coins);
@@ -359,7 +454,8 @@ void StoryScreen::apply_battle_result() {
         return;
     }
     play_se("story_se_lose");
-    message = "負けてしまった…もう一度挑戦しよう";
+    cowtaiko::add_cow_coins(power_coins);
+    message = "負けてしまった…もう一度挑戦しよう　Cowコイン+" + std::to_string(power_coins);
     story_data::store_save();
     state = State::Map;
 }
@@ -382,10 +478,9 @@ std::optional<Screens> StoryScreen::start_battle(const story_data::Node& node) {
     global_data.story_battle.node_id = node.id;
     global_data.story_battle.enemy = node.enemy;
     global_data.story_battle.boss = node.boss;
-    // Enemy HP is stored on the old story scale; enso_battle damage
-    // numbers run about 4x that, so field HP on the enso scale and the
+    // Enemy HP is on the story damage scale (GOOD = 2), so the
     // displayed damage is exactly what comes off the HP bar.
-    int hp = node.enemy_hp * 4;
+    int hp = node.enemy_hp;
     story_data::SaveData& save = story_data::save();
     if (save.milk > 0) {
         --save.milk;
@@ -507,7 +602,7 @@ std::optional<Screens> StoryScreen::update() {
             state = State::Map;
             break;
         }
-        const bool win_dialogue = message.rfind("WIN:", 0) == 0;
+        const bool win_dialogue = message.rfind("WIN:", 0) == 0 || message.rfind("LOSE_EVENT:", 0) == 0;
         const auto& lines = win_dialogue ? node->win_lines : node->lines;
         if (confirm) {
             audio.play_sound("don", VolumePreset::HITSOUND);
@@ -518,15 +613,18 @@ std::optional<Screens> StoryScreen::update() {
             if (line_index >= lines.size()) {
                 play_se("story_se_decide");
                 if (win_dialogue) {
-                    message = message.substr(4);
+                    message = message.rfind("WIN:", 0) == 0 ? message.substr(4) : "";
                     request_transition(Pending::Advance, node->next);
                     if (state == State::Map) {
                         // keep the victory message visible on the map
                     }
                 } else if (node->type == story_data::NodeType::Battle) {
-                    request_transition(Pending::Battle);
+                    // Show the song / difficulty / win-condition panel first;
+                    // don on the panel starts the battle.
+                    request_transition(Pending::ToBattleIntro);
                 } else if (node->type == story_data::NodeType::Goal) {
                     story_data::save().chapter_cleared = true;
+                    cowtaiko::record_story_clear(story_data::chapter().number);
                     story_data::store_save();
                     request_transition(Pending::ToCleared);
                 } else {
@@ -536,6 +634,16 @@ std::optional<Screens> StoryScreen::update() {
         }
         break;
     }
+    case State::BattleIntro:
+        if (confirm) {
+            audio.play_sound("don", VolumePreset::HITSOUND);
+            play_se("story_se_decide");
+            request_transition(Pending::Battle);
+        } else if (back) {
+            play_se("story_se_cancel");
+            request_transition(Pending::ToMap);
+        }
+        break;
     case State::Shop:
         if (left) {
             shop_index = (shop_index + SHOP_COUNT) % (SHOP_COUNT + 1);
@@ -623,20 +731,20 @@ void StoryScreen::draw_hero(float x, float y, float scale_mul, AnimIndex anim, b
 
 void StoryScreen::draw_hud() {
     const story_data::SaveData& save = story_data::save();
-    draw_panel(16, 14, 520, 64, Color(0, 0, 0, 150));
+    draw_panel(24, 20, 500, 64, Color(0, 0, 0, 150));
     draw_story_text(player_name + "　Lv" + std::to_string(save.level) + "　EXP " + std::to_string(save.exp) + "/" +
                   std::to_string(story_data::exp_for_next_level(save.level)),
-              34, 22, 26, Color::WHITE);
+              42, 28, 26, Color::WHITE);
     draw_story_text("Cowコイン " + std::to_string(cowtaiko::cow_coins()) + "　ミルク" + std::to_string(save.milk) +
                   "　お守り" + std::to_string(save.charm),
-              34, 50, 22, Color(255, 230, 150, 255));
+              42, 56, 22, Color(255, 230, 150, 255));
     if (!save.bad_ends.empty()) {
         std::string text = "バッドエンド回収:";
         for (const int number : save.bad_ends) {
             text += " その" + std::to_string(number);
         }
-        draw_panel(880, 14, 384, 44, Color(0, 0, 0, 150));
-        draw_story_text(text, 900, 22, 22, Color(220, 200, 255, 255));
+        draw_panel(872, 20, 384, 44, Color(0, 0, 0, 150));
+        draw_story_text(text, 892, 28, 22, Color(220, 200, 255, 255));
     }
 }
 
@@ -663,13 +771,13 @@ void StoryScreen::draw_map() {
         const float size = current ? 96.0f : 64.0f;
         draw_image(icon, x + (72 - size) / 2, y + (72 - size) / 2, size, size);
         if (current) {
-            draw_ground_shadow(x + 12, y + 24, 110);
-            draw_ground_shadow(x + 118, y + 24, 120);
-            draw_image("story/calf", x - 40, y - 112, 104, 130);
-            draw_hero(x + 118, y - 16, 0.62f, AnimIndex::DON_NORMAL);
+            // Don-chan alone on the map, feet on the node centre.
+            draw_ground_shadow(x + 36, y + 40, 120);
+            draw_hero(x + 36, y + 44, 0.62f, AnimIndex::DON_NORMAL);
             const float panel_x = std::clamp(x - 130.0f, 16.0f, 920.0f);
-            draw_panel(panel_x, y + 78, 340, 46, Color(0, 0, 0, 170));
-            draw_story_text(node.title, panel_x + 18, y + 86, 24, Color::WHITE);
+            const float panel_y = y > 520.0f ? y - 128.0f : y + 84.0f;
+            draw_panel(panel_x, panel_y, 340, 46, Color(0, 0, 0, 170));
+            draw_story_text(node.title, panel_x + 18, panel_y + 8, 24, Color::WHITE);
         }
     }
     if (!message.empty() && message.rfind("WIN:", 0) != 0) {
@@ -689,7 +797,7 @@ void StoryScreen::draw_dialogue() {
     if (!node) {
         return;
     }
-    const bool win_dialogue = message.rfind("WIN:", 0) == 0;
+    const bool win_dialogue = message.rfind("WIN:", 0) == 0 || message.rfind("LOSE_EVENT:", 0) == 0;
     const auto& lines = win_dialogue ? node->win_lines : node->lines;
     if (line_index >= lines.size()) {
         return;
@@ -707,23 +815,21 @@ void StoryScreen::draw_dialogue() {
     } else if (line.speaker == "ムート" || line.speaker == "兵士") {
         portrait = "story/enemy_cow";
     }
-    if (line.speaker == "player") {
-        draw_ground_shadow(300, 478, 260);
-        draw_hero(300, 492, 1.3f, AnimIndex::DON_NORMAL);
-    } else {
-        if (line.speaker != "黒い影" && line.speaker != "ナレーション") {
-            draw_ground_shadow(254, 478, 210);
-            draw_image(portrait, 110, 148, 288, 360);
-        }
-        draw_ground_shadow(1030, 478, 260);
-        draw_hero(1030, 492, 1.3f,
-                  win_dialogue ? AnimIndex::DON_RESULT_CLEAR_LOOP
-                  : line.speaker == "黒い影" ? AnimIndex::DON_MISS_NORMAL
-                                              : AnimIndex::DON_NORM_LOOP, true);
+    // Don-chan always stands on the left; the speaker faces him from
+    // the right.
+    draw_ground_shadow(250, 478, 260);
+    draw_hero(250, 492, 1.3f,
+              line.speaker == "player" ? AnimIndex::DON_NORMAL
+              : win_dialogue ? AnimIndex::DON_RESULT_CLEAR_LOOP
+              : line.speaker == "黒い影" ? AnimIndex::DON_MISS_NORMAL
+                                          : AnimIndex::DON_NORM_LOOP);
+    if (line.speaker != "player" && line.speaker != "黒い影" && line.speaker != "ナレーション") {
+        draw_ground_shadow(1026, 478, 210);
+        draw_image(portrait, 882, 148, 288, 360);
     }
     if (line.speaker == "黒い影") {
-        draw_panel(430, 180, 420, 360, Color(10, 10, 18, 235));
-        draw_story_text("？？？", 0, 320, 54, Color(160, 160, 190, 255), true);
+        draw_panel(700, 180, 420, 360, Color(10, 10, 18, 235));
+        draw_story_text("？？？", 855, 320, 54, Color(160, 160, 190, 255));
     }
     draw_image("story/dialogue_frame", 90, 500, 1100, 190);
     draw_story_text(speaker_name(line.speaker), 140, 524, 30, Color(160, 90, 30, 255));
@@ -733,11 +839,59 @@ void StoryScreen::draw_dialogue() {
     draw_hud();
 }
 
+void StoryScreen::draw_battle_intro() {
+    const story_data::Node* node = current_node();
+    draw_image("story/dialogue_bg", 0, 0, 1280, 720);
+    if (!node) {
+        return;
+    }
+    draw_ground_shadow(190, 478, 260);
+    draw_hero(190, 492, 1.3f, AnimIndex::DON_SELECT_LOOP);
+    draw_ground_shadow(1090, 478, 230);
+    draw_image(node->boss ? "story/enemy_boss" : "story/enemy_cow", 946, 148, 288, 360);
+    // Panel: song, difficulty and the condition that defeats this enemy
+    // (set per battle in story.json "winCondition"; bosses differ).
+    // Vita-style condition panel: song title, then the clear condition
+    // on a coloured band, before the chart starts flowing.
+    draw_panel(320, 110, 640, 440, Color(255, 252, 240, 245));
+    draw_story_text(node->boss ? "ボスバトル" : "演奏バトル", 0, 132, 40,
+                    node->boss ? Color(200, 40, 40, 255) : Color(50, 40, 35, 255), true);
+    draw_story_text(node->enemy, 0, 190, 32, Color(110, 90, 70, 255), true);
+    draw_story_text(intro_song_title.empty() ? std::string("？？？") : intro_song_title, 0, 246, 46,
+                    Color(50, 40, 35, 255), true);
+    std::string diff = difficulty_label(node->difficulty);
+    if (intro_song_level > 0) {
+        diff += "　★" + std::to_string(intro_song_level);
+    }
+    draw_story_text(diff, 0, 312, 30, Color(110, 90, 70, 255), true);
+    draw_panel(350, 372, 580, 76, node->boss ? Color(200, 40, 40, 255) : Color(240, 130, 30, 255));
+    draw_story_text(story_data::win_condition_label(*node), 0, 392, 34, Color::WHITE, true);
+    draw_story_text("報酬：EXP+" + std::to_string(node->exp_reward) + "　Cowコイン+" +
+                        std::to_string(node->coin_reward),
+                    0, 478, 26, Color(110, 90, 70, 255), true);
+    draw_story_text("ドンでスタート　戻るキーでマップへ", 0, 612, 28, Color::WHITE, true);
+    draw_hud();
+}
+
 void StoryScreen::draw_shop() {
     draw_image("story/map_bg", 0, 0, 1280, 720);
     draw_story_text("モー用品店", 0, 100, 44, Color::WHITE, true);
-    draw_image("story/chief_cow", 90, 235, 268, 335);
-    draw_hero(1140, 380, 1.15f, AnimIndex::DON_GENERAL1P_ITEM_LOOP, true);
+    draw_image("story/chief_cow", 70, 250, 268, 335);
+    // Merchant speech box above the shopkeeper; line follows selection.
+    static const char* MERCHANT_LINES[] = {
+        "温かいミルクだよ。敵が弱るよ",
+        "お守りがあれば、回復を防げるよ",
+        "バチを強くすると、攻撃アップだよ",
+        "経験がたくさん入るお守りだよ",
+        "Cowコインが増えるお守りだよ",
+        "また来ておくれ。気をつけてね",
+    };
+    draw_panel(36, 128, 372, 104, Color(255, 252, 240, 240));
+    draw_story_text("モー村長", 56, 140, 24, Color(160, 90, 30, 255));
+    draw_story_text(MERCHANT_LINES[std::clamp(shop_index, 0, SHOP_COUNT)], 56, 176, 24,
+                    Color(50, 40, 35, 255));
+    draw_ground_shadow(204, 678, 200);
+    draw_hero(204, 690, 0.85f, AnimIndex::DON_GENERAL1P_ITEM_LOOP);
     for (int i = 0; i <= SHOP_COUNT; ++i) {
         const float y = 190.0f + i * 74.0f;
         const bool selected = i == shop_index;
@@ -774,15 +928,15 @@ void StoryScreen::draw_branch() {
 void StoryScreen::draw_bad_end() {
     static const story_data::DialogueLine LINES[] = {
         {"モコ", "大丈夫モー？　顔が青いモー"},
-        {"player", "太鼓が……重い……"},
+        {"player", "太鼓が……重いドン……"},
         {"モコ", "ぼくが代わりに叩くモー！"},
         {"兵士", "お疲れさま。音は、いただくモー"},
         {"モー村長", "番人は、よく働くねえ"},
-        {"player", "音は……まだ戻らないんですか"},
+        {"player", "音は……まだ戻らないドンか……"},
         {"モー村長", "ああ。静かな村だよ"},
         {"モコ", "静かすぎて、眠くなるモー……"},
         {"ウシオ", "（小さく）モー……"},
-        {"player", "いつか、また叩けるかな"},
+        {"player", "いつか、また叩けるドンかな……"},
         {"モコ", "ぼくが隣にいるモー"},
         {"ナレーション", "静かな牧場の番人は、音の戻る朝を待ち続けた。"},
     };
@@ -800,11 +954,13 @@ void StoryScreen::draw_bad_end() {
 
 void StoryScreen::draw_cleared() {
     draw_image("story/map_bg", 0, 0, 1280, 720);
-    draw_image("story/calf", 470, 170, 340, 425);
-    draw_hero(840, 340, 1.2f, AnimIndex::DON_RESULT_FULL_LOOP);
-    draw_story_text("第1章クリア！", 0, 110, 56, Color::WHITE, true);
-    draw_story_text("奪われた朝の音は、村に戻った。", 0, 190, 30, Color::WHITE, true);
-    draw_story_text("ドンでエントリーへ戻る", 0, 620, 26, Color::WHITE, true);
+    draw_story_text("第1章クリア！", 0, 96, 56, Color::WHITE, true);
+    draw_story_text("奪われた朝の音は、村に戻った。", 0, 168, 30, Color::WHITE, true);
+    draw_ground_shadow(500, 608, 280);
+    draw_image("story/calf", 360, 210, 280, 400);
+    draw_ground_shadow(850, 608, 300);
+    draw_hero(850, 612, 1.2f, AnimIndex::DON_RESULT_FULL_LOOP);
+    draw_story_text("ドンでエントリーへ戻る", 0, 652, 26, Color::WHITE, true);
     draw_hud();
 }
 
@@ -813,6 +969,7 @@ void StoryScreen::draw() {
     switch (state) {
     case State::Map: draw_map(); break;
     case State::Dialogue: draw_dialogue(); break;
+    case State::BattleIntro: draw_battle_intro(); break;
     case State::Shop: draw_shop(); break;
     case State::Branch: draw_branch(); break;
     case State::BadEnd: draw_bad_end(); break;
@@ -850,17 +1007,28 @@ BattleGameScreen::Setup StoryGameScreen::battle_setup() const {
     setup.boss_hp_max = std::max(1, global_data.story_battle.enemy_hp_max);
     setup.boss_hp = setup.boss_hp_max;
     const story_data::SaveData& save = story_data::save();
-    // Same attack scale as enso_battle (30 at level 1), so the damage
-    // number shown is the amount the enemy HP drops.
-    setup.attack = battle_base_attack(save.level) + save.atk_bonus * 10;
-    // no skills/chests/orbs in story battles, and nothing is submitted
-    setup.skill_slots = {};
+    // Story damage uses its own weakened formula (GOOD 2 / OK 1, big
+    // +2; see BattleGameScreen::on_note), not enso_battle's attack
+    // scale. `attack` carries only the level/bachi bonus added to it.
+    setup.attack = (save.level - 1) + save.atk_bonus;
+    setup.skill_damage = 20 + setup.attack * 5;
+    // Special moves are usable in story battles too: the gauge fills as
+    // usual and firing one deals skill damage to the enemy. No chests /
+    // orbs, and nothing is submitted.
+    setup.skill_slots = {0, 1, 2};
+    setup.moves = 3;
+    setup.story_enemy = global_data.story_battle.boss ? "enemy_boss" : "enemy_cow";
     return setup;
 }
 
 void StoryGameScreen::on_battle_note(const Note& note, Judgments judgment) {
     if (ended) {
         return;
+    }
+    if (judgment == Judgments::GOOD) {
+        ++good_count;
+    } else if (judgment == Judgments::BAD) {
+        ++miss_count;
     }
     // enso_battle already plays its own hit/skill/boss SE through the
     // overlay; story adds only what it lacks, throttled so dense charts
@@ -880,18 +1048,21 @@ void StoryGameScreen::on_battle_note(const Note& note, Judgments judgment) {
     }
     // the enemy takes a little sound back, unless a cowbell charm is held
     if (story_data::save().charm <= 0) {
-        heal_boss(15);
+        heal_boss(1); // scaled to story damage (GOOD = 2)
     }
 }
 
 void StoryGameScreen::initialize_chart(const fs::path& song) {
     ended = false;
+    good_count = 0;
+    miss_count = 0;
     prev_boss_hp = -1;
     BattleGameScreen::initialize_chart(song);
 }
 
 void StoryGameScreen::on_screen_start() {
     BattleGameScreen::on_screen_start();
+    tex.load_folders("story", {"story"}); // Moko / story enemy for the overlay
     load_story_sounds();
     play_se(global_data.story_battle.boss ? "story_se_shadow" : "story_se_battle_start");
     play_se(global_data.story_battle.boss ? "story_se_boss_voice" : "story_se_start_voice");
@@ -912,7 +1083,25 @@ std::optional<Screens> StoryGameScreen::update() {
     prev_boss_hp = hp;
     if (!ended && !players.empty() && clock.position() >= players[0]->end_time) {
         ended = true;
-        global_data.story_battle.won = boss_hp_value() <= 0;
+        // Win condition is per battle (story.json "winCondition"):
+        // normal enemies fall when their HP reaches 0, the chapter boss
+        // needs a GOOD count instead.
+        bool won = boss_hp_value() <= 0;
+        if (const story_data::Node* node =
+                story_data::chapter().find(global_data.story_battle.node_id)) {
+            if (node->scripted_lose || node->win_type == "lose") {
+                won = false; // prologue tutorial: a scripted loss
+            } else if (node->win_type == "good") {
+                won = good_count >= node->win_min_good;
+            } else if (node->win_type == "hp_good") {
+                won = won && good_count >= node->win_min_good;
+            } else if (node->win_type == "hp_miss") {
+                won = won && miss_count <= node->win_max_miss;
+            }
+        }
+        global_data.story_battle.won = won;
+        // The enso "battle power" number is granted as Cow coins instead.
+        global_data.story_battle.power_coins = battle_power_value();
         global_data.story_battle.pending_result = true;
     }
     return next;
@@ -920,8 +1109,23 @@ std::optional<Screens> StoryGameScreen::update() {
 
 void StoryGameScreen::draw() {
     BattleGameScreen::draw();
-    // enemy name + numeric HP on top of the enso_battle gauge
+}
+
+void StoryGameScreen::draw_battle_hud() {
+    // Cow coins earned so far (the old battle-power number), where the
+    // enso power panel used to be.
+    draw_story_text("Cowコイン +" + std::to_string(battle_power_value()), 16, 178, 26,
+                    Color(255, 210, 60, 255));
+    // enemy name + numeric HP beside the enso_battle gauge; drawn under
+    // the overlay front layer so the end curtain covers it
     draw_story_text(global_data.story_battle.enemy + "　HP " + std::to_string(std::max(0, boss_hp_value())) + " / " +
                   std::to_string(boss_hp_max_value()),
-              24, 16, 26, Color::WHITE);
+              545, 18, 26, Color::WHITE);
+    if (const story_data::Node* node = story_data::chapter().find(global_data.story_battle.node_id)) {
+        std::string cond = story_data::win_condition_label(*node);
+        if (node->win_type == "good" || node->win_type == "hp_good") {
+            cond += "（良 " + std::to_string(good_count) + " / " + std::to_string(node->win_min_good) + "）";
+        }
+        draw_story_text(cond, 545, 52, 22, Color(255, 240, 180, 255));
+    }
 }
