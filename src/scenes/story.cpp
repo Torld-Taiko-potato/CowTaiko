@@ -380,7 +380,7 @@ void StoryScreen::draw_map() {
         const float size = current ? 96.0f : 64.0f;
         draw_image(icon, x + (72 - size) / 2, y + (72 - size) / 2, size, size);
         if (current) {
-            draw_image("story/calf", x - 70, y - 96, 150, 132);
+            draw_image("story/calf", x - 48, y - 128, 120, 150);
             const float panel_x = std::clamp(x - 130.0f, 16.0f, 920.0f);
             draw_panel(panel_x, y + 78, 340, 46, Color(0, 0, 0, 170));
             draw_text(node.title, panel_x + 18, y + 86, 24, Color::WHITE);
@@ -408,7 +408,11 @@ void StoryScreen::draw_dialogue() {
     }
     const story_data::DialogueLine& line = lines[line_index];
     std::string portrait = "story/calf";
-    if (line.speaker == "モー村長" || line.speaker == "ウシオ" || line.speaker == "村人") {
+    if (line.speaker == "モー村長") {
+        portrait = "story/chief_cow";
+    } else if (line.speaker == "ウシオ") {
+        portrait = "story/ushio_cow";
+    } else if (line.speaker == "村人") {
         portrait = "story/villager_cow";
     } else if (line.speaker == "グルモー将軍") {
         portrait = "story/enemy_boss";
@@ -416,7 +420,7 @@ void StoryScreen::draw_dialogue() {
         portrait = "story/enemy_cow";
     }
     if (line.speaker != "player" && line.speaker != "黒い影" && line.speaker != "ナレーション") {
-        draw_image(portrait, 90, 250, 380, 333);
+        draw_image(portrait, 80, 140, 360, 450);
     }
     if (line.speaker == "黒い影") {
         draw_panel(430, 180, 420, 360, Color(10, 10, 18, 235));
@@ -433,7 +437,7 @@ void StoryScreen::draw_dialogue() {
 void StoryScreen::draw_shop() {
     draw_image("story/map_bg", 0, 0, 1280, 720);
     draw_text("モー用品店", 0, 100, 44, Color::WHITE, true);
-    draw_image("story/villager_cow", 60, 300, 320, 280);
+    draw_image("story/chief_cow", 70, 220, 300, 375);
     for (int i = 0; i <= SHOP_COUNT; ++i) {
         const float y = 190.0f + i * 74.0f;
         const bool selected = i == shop_index;
@@ -455,7 +459,7 @@ void StoryScreen::draw_shop() {
 void StoryScreen::draw_branch() {
     const story_data::Node* node = current_node();
     draw_image("story/map_bg", 0, 0, 1280, 720);
-    draw_image("story/calf", 520, 210, 240, 210);
+    draw_image("story/calf", 540, 190, 200, 250);
     draw_text("どっちへ行く？", 0, 120, 42, Color::WHITE, true);
     if (node) {
         draw_panel(180, 500, 400, 80, choice == 0 ? Color(255, 190, 60, 235) : Color(255, 252, 240, 225));
@@ -483,7 +487,7 @@ void StoryScreen::draw_bad_end() {
     };
     draw_image("story/badend_bg", 0, 0, 1280, 720);
     draw_text("バッドエンドその1　静かな牧場の番人", 0, 80, 42, Color(230, 225, 255, 255), true);
-    draw_image("story/calf", 90, 280, 320, 280);
+    draw_image("story/calf", 90, 190, 300, 375);
     if (line_index < 12) {
         const auto& line = LINES[line_index];
         draw_image("story/dialogue_frame", 90, 500, 1100, 190);
@@ -494,7 +498,7 @@ void StoryScreen::draw_bad_end() {
 
 void StoryScreen::draw_cleared() {
     draw_image("story/map_bg", 0, 0, 1280, 720);
-    draw_image("story/calf", 450, 230, 380, 333);
+    draw_image("story/calf", 470, 170, 340, 425);
     draw_text("第1章クリア！", 0, 110, 56, Color::WHITE, true);
     draw_text("奪われた朝の音は、村に戻った。", 0, 190, 30, Color::WHITE, true);
     draw_text("ドンでエントリーへ戻る", 0, 620, 26, Color::WHITE, true);
@@ -567,7 +571,7 @@ void StoryGameScreen::draw() {
     GameScreen::draw();
     const float s = scale();
     const std::string enemy = global_data.story_battle.enemy;
-    draw_image(global_data.story_battle.boss ? "story/enemy_boss" : "story/enemy_cow", 1010, 60, 240, 210);
+    draw_image(global_data.story_battle.boss ? "story/enemy_boss" : "story/enemy_cow", 1020, 30, 220, 275);
     draw_panel(640, 18, 620, 92, Color(0, 0, 0, 160));
     draw_text(enemy + "　HP " + std::to_string(enemy_hp) + " / " + std::to_string(enemy_hp_max), 664, 26, 28,
               Color::WHITE);
@@ -576,5 +580,5 @@ void StoryGameScreen::draw() {
     if (ratio > 0.0f) {
         draw_rectangle_rounded(Rect{674 * s, 68 * s, 500 * ratio * s, 28 * s}, 0.5f, 8, Color(235, 70, 80, 255));
     }
-    draw_image("story/calf", 24, 520, 170, 149);
+    draw_image("story/calf", 24, 505, 140, 175);
 }

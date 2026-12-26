@@ -5,7 +5,29 @@
   },
   "calf": {
     "x": 0,
-    "y": 0
+    "y": 0,
+    "file": "characters.png",
+    "crop": [
+      [
+        0,
+        0,
+        576,
+        720
+      ]
+    ]
+  },
+  "chief_cow": {
+    "x": 0,
+    "y": 0,
+    "file": "characters.png",
+    "crop": [
+      [
+        576,
+        0,
+        576,
+        720
+      ]
+    ]
   },
   "dialogue_frame": {
     "x": 0,
@@ -13,11 +35,29 @@
   },
   "enemy_boss": {
     "x": 0,
-    "y": 0
+    "y": 0,
+    "file": "characters.png",
+    "crop": [
+      [
+        1152,
+        720,
+        576,
+        720
+      ]
+    ]
   },
   "enemy_cow": {
     "x": 0,
-    "y": 0
+    "y": 0,
+    "file": "characters.png",
+    "crop": [
+      [
+        576,
+        720,
+        576,
+        720
+      ]
+    ]
   },
   "hp_fill": {
     "x": 0,
@@ -33,30 +73,106 @@
   },
   "node_battle": {
     "x": 0,
-    "y": 0
+    "y": 0,
+    "file": "nodes.png",
+    "crop": [
+      [
+        96,
+        0,
+        96,
+        96
+      ]
+    ]
   },
   "node_branch": {
     "x": 0,
-    "y": 0
+    "y": 0,
+    "file": "nodes.png",
+    "crop": [
+      [
+        480,
+        0,
+        96,
+        96
+      ]
+    ]
   },
   "node_clear": {
     "x": 0,
-    "y": 0
+    "y": 0,
+    "file": "nodes.png",
+    "crop": [
+      [
+        288,
+        0,
+        96,
+        96
+      ]
+    ]
   },
   "node_goal": {
     "x": 0,
-    "y": 0
+    "y": 0,
+    "file": "nodes.png",
+    "crop": [
+      [
+        384,
+        0,
+        96,
+        96
+      ]
+    ]
   },
   "node_shop": {
     "x": 0,
-    "y": 0
+    "y": 0,
+    "file": "nodes.png",
+    "crop": [
+      [
+        192,
+        0,
+        96,
+        96
+      ]
+    ]
   },
   "node_talk": {
     "x": 0,
-    "y": 0
+    "y": 0,
+    "file": "nodes.png",
+    "crop": [
+      [
+        0,
+        0,
+        96,
+        96
+      ]
+    ]
+  },
+  "ushio_cow": {
+    "x": 0,
+    "y": 0,
+    "file": "characters.png",
+    "crop": [
+      [
+        1152,
+        0,
+        576,
+        720
+      ]
+    ]
   },
   "villager_cow": {
     "x": 0,
-    "y": 0
+    "y": 0,
+    "file": "characters.png",
+    "crop": [
+      [
+        0,
+        720,
+        576,
+        720
+      ]
+    ]
   }
 }
