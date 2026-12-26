@@ -75,6 +75,33 @@ namespace {
         draw_rectangle_rounded(Rect{x * s, y * s, w * s, h * s}, 0.12f, 8, Color(90, 140, 90, 255));
     }
 
+
+    // Backgrounds differ per chapter and scene. Chapter 1 keeps the
+    // bright pasture set; chapter 2 uses the silence forest, the calf
+    // nursery and the viscount's garden. Missing textures (old skin)
+    // fall back to the chapter 1 art.
+    void draw_background(const std::string& name, const std::string& fallback) {
+        draw_image(tex.has_texture(name) ? name : fallback, 0, 0, 1280, 720);
+    }
+
+    std::string map_background(int chapter) {
+        return chapter == 2 ? "story/map_bg_ch2" : "story/map_bg";
+    }
+
+    std::string scene_background(const story_data::Node* node) {
+        if (!node || node->chapter != 2) {
+            return "story/dialogue_bg";
+        }
+        if (node->title.find("保育園") != std::string::npos ||
+            node->title.find("倉庫") != std::string::npos) {
+            return "story/dialogue_bg_ch2_nursery";
+        }
+        if (node->title.find("ノイズ子爵の庭") != std::string::npos) {
+            return "story/dialogue_bg_ch2_garden";
+        }
+        return "story/dialogue_bg_ch2_forest";
+    }
+
     void draw_panel(float x, float y, float w, float h, Color fill) {
         const float s = scale();
         draw_rectangle_rounded(Rect{x * s, y * s, w * s, h * s}, 0.08f, 8, fill);
@@ -881,11 +908,11 @@ void StoryScreen::draw_hud() {
 }
 
 void StoryScreen::draw_map() {
-    draw_image("story/map_bg", 0, 0, 1280, 720);
     const story_data::SaveData& save = story_data::save();
     const story_data::Node* selected_node_ptr =
         story_data::chapter().find(selected_node != NO_NODE ? selected_node : save.node);
     const int map_chapter = selected_node_ptr ? selected_node_ptr->chapter : save.chapter;
+    draw_background(map_background(map_chapter), "story/map_bg");
     draw_story_text(story_data::chapter().title_for(map_chapter), 0, 92, 40, Color::WHITE, true);
     for (const story_data::Node& node : story_data::chapter().nodes) {
         if (node.chapter != map_chapter) {
@@ -934,7 +961,7 @@ void StoryScreen::draw_dialogue() {
     const story_data::Node* node = current_node();
     // Dialogue-only background with a clear flat ground line (the map
     // background made characters look like they were floating).
-    draw_image("story/dialogue_bg", 0, 0, 1280, 720);
+    draw_background(scene_background(node), "story/dialogue_bg");
     if (!node) {
         return;
     }
@@ -991,7 +1018,7 @@ void StoryScreen::draw_dialogue() {
 
 void StoryScreen::draw_battle_intro() {
     const story_data::Node* node = current_node();
-    draw_image("story/dialogue_bg", 0, 0, 1280, 720);
+    draw_background(scene_background(node), "story/dialogue_bg");
     if (!node) {
         return;
     }
@@ -1069,7 +1096,7 @@ void StoryScreen::draw_shop() {
 
 void StoryScreen::draw_branch() {
     const story_data::Node* node = current_node();
-    draw_image("story/map_bg", 0, 0, 1280, 720);
+    draw_background(scene_background(node), "story/map_bg");
     draw_image("story/calf", 540, 190, 200, 250);
     draw_hero(430, 330, 1.0f, AnimIndex::DON_SELECT_LOOP);
     draw_story_text("どっちへ行く？", 0, 120, 42, Color::WHITE, true);
@@ -1143,7 +1170,7 @@ void StoryScreen::draw_special_end() {
 void StoryScreen::draw_cleared() {
     const story_data::Node* goal = story_data::chapter().find(cleared_node);
     const int cleared = goal ? (goal->clear_chapter > 0 ? goal->clear_chapter : goal->chapter) : 1;
-    draw_image("story/map_bg", 0, 0, 1280, 720);
+    draw_background(map_background(cleared), "story/map_bg");
     draw_story_text("第" + std::to_string(cleared) + "章クリア！", 0, 96, 56, Color::WHITE, true);
     draw_story_text(goal && !goal->clear_text.empty() ? goal->clear_text
                                                      : "奪われた朝の音は、村に戻った。",

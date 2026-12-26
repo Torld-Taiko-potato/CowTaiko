@@ -57,6 +57,14 @@
 差し替え可能。マップ背景、モコ、村人牛、敵牛、グルモー将軍、会話枠、
 地点アイコン、バッドエンド背景。バトル画面の敵・HPゲージは
 enso_battle側の素材を使う。
+背景は章・場面ごとに切り替わる。第1章は牧草原の `map_bg` /
+`dialogue_bg`、第2章はサイレンス林・子牛保育園の `map_bg_ch2` と
+場面別 `dialogue_bg_ch2_forest`（林・音の泉・分岐）/
+`dialogue_bg_ch2_nursery`（保育園・倉庫）/
+`dialogue_bg_ch2_garden`（ノイズ子爵の庭）。素材正本は
+`cowtaiko-assets/story/`、スキン側コピーはスキン再取得で上書きされる。
+最終章の背景は氷山にする（ユーザー決定、2026-12-26）。実装時は
+`map_bg_final` / `dialogue_bg_final` 等の氷山背景を生成して割り当てる。
 
 ## 効果音
 
