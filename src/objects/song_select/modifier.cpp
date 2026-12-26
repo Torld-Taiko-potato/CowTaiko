@@ -8,7 +8,7 @@
 #include "../../libs/file/filesystem.h"
 #include "neiro.h"
 
-const std::array<std::string, 5> ModifierSelector::BASE_MOD_NAMES = {"auto", "speed", "display", "inverse", "random"};
+const std::array<std::string, 6> ModifierSelector::BASE_MOD_NAMES = {"auto", "speed", "display", "inverse", "random", "branch"};
 
 static bool PlayerData::* find_bool_modifier(std::string_view name) {
     struct BoolModifier {
@@ -193,6 +193,8 @@ void ModifierSelector::step(int dir) {
         step_neiro(dir);
     } else if (mod_name == "random") {
         player->modifier_random = (player->modifier_random + dir + 3) % 3;
+    } else if (mod_name == "branch") {
+        player->modifier_branch = (player->modifier_branch + dir + 4) % 4;
     } else {
         set_bool(current_mod_index, !get_bool(current_mod_index));
     }
@@ -201,6 +203,10 @@ void ModifierSelector::step(int dir) {
 }
 
 std::string ModifierSelector::row_label(const std::string& n) const {
+    if (n == "branch") {
+        std::string label = font_manager.get_text_label("modifier_name_branch");
+        return label.empty() ? std::string("分岐固定") : label;
+    }
     if (std::ranges::contains(BASE_MOD_NAMES, n) || n == "skip" || n == "neiro" || n == "offset") {
         return font_manager.get_text_label("modifier_name_" + n);
     }
@@ -233,6 +239,12 @@ std::vector<ModifierSelector::ModRow> ModifierSelector::lua_rows() {
             r.value = neiro_names.empty() ? std::string() : neiro_names[neiro_index];
             r.state = neiro_index;
             r.changed = player->neiro_index != 0;
+        } else if (n == "branch") {
+            static const char* branch_labels[4] = {"なし", "普通", "玄人", "達人"};
+            const int v = std::clamp(player->modifier_branch, 0, 3);
+            r.value = branch_labels[v];
+            r.state = v;
+            r.changed = v != 0;
         } else if (n == "random") {
             if (player->modifier_random == 1) {
                 r.value = font_manager.get_text_label("modifier_text_kimagure");

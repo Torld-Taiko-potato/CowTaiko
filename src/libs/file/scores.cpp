@@ -60,7 +60,8 @@ ScoresManager::ScoresManager(const fs::path& db_path) {
                                  "chara_paint_index INTEGER NOT NULL DEFAULT 0,"
                                  "chara_face_index INTEGER NOT NULL DEFAULT 0,"
                                  "chara_acce_index INTEGER NOT NULL DEFAULT 0,"
-                                 "modifier_skip BOOL NOT NULL DEFAULT 0);";
+                                 "modifier_skip BOOL NOT NULL DEFAULT 0,"
+                                 "modifier_branch INTEGER NOT NULL DEFAULT 0);";
 
     std::string create_songs = "CREATE TABLE IF NOT EXISTS songs"
                                "(song_id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -271,6 +272,7 @@ ScoresManager::ScoresManager(const fs::path& db_path) {
     }
 
     run_migration("ALTER TABLE players ADD COLUMN modifier_skip BOOL NOT NULL DEFAULT 0;");
+    run_migration("ALTER TABLE players ADD COLUMN modifier_branch INTEGER NOT NULL DEFAULT 0;");
     run_migration("ALTER TABLE players ADD COLUMN practice_help_seen BOOL NOT NULL DEFAULT 0;");
     run_migration("ALTER TABLE players ADD COLUMN reward_info_seen BOOL NOT NULL DEFAULT 0;");
     run_migration("ALTER TABLE players ADD COLUMN ai_intro_seen BOOL NOT NULL DEFAULT 0;");
@@ -1008,7 +1010,7 @@ std::optional<PlayerData> ScoresManager::get_player_data(const std::string& play
                         " neiro_index, chara_color_1, chara_color_2, chara_color_3,"
                         " chara_head_index, chara_body_index, chara_cos_index, chara_is_costume,"
                         " chara_paint_index, chara_face_index, chara_acce_index, modifier_skip, player_board,"
-                        " don_medals, medals_max"
+                        " don_medals, medals_max, modifier_branch"
                         " FROM players WHERE player_id = ?;";
 
     if (sqlite3_prepare_v2(db_fsd, query, -1, &stmt, nullptr) != SQLITE_OK) {
@@ -1094,6 +1096,7 @@ std::optional<PlayerData> ScoresManager::get_player_data(const std::string& play
     p.player_board = sqlite3_column_int(stmt, 24);
     p.don_medals = sqlite3_column_int(stmt, 25);
     p.medals_max = sqlite3_column_int(stmt, 26);
+    p.modifier_branch = sqlite3_column_int(stmt, 27);
 
     sqlite3_finalize(stmt);
     return p;
@@ -1131,7 +1134,7 @@ void ScoresManager::save_player_data(const PlayerData& player) {
         " neiro_index = ?, chara_color_1 = ?, chara_color_2 = ?, chara_color_3 = ?,"
         " chara_head_index = ?, chara_body_index = ?, chara_cos_index = ?, chara_is_costume = ?,"
         " chara_paint_index = ?, chara_face_index = ?, chara_acce_index = ?, modifier_skip = ?,"
-        " player_board = ?, don_medals = ?, medals_max = ? WHERE player_id = ?;";
+        " player_board = ?, don_medals = ?, medals_max = ?, modifier_branch = ? WHERE player_id = ?;";
 
     if (sqlite3_prepare_v2(db_fsd, query, -1, &stmt, nullptr) != SQLITE_OK) {
         spdlog::error("save_player: failed to prepare: {}", sqlite3_errmsg(db_fsd));
@@ -1168,7 +1171,8 @@ void ScoresManager::save_player_data(const PlayerData& player) {
     sqlite3_bind_int(stmt, 24, player.player_board);
     sqlite3_bind_int(stmt, 25, player.don_medals);
     sqlite3_bind_int(stmt, 26, player.medals_max);
-    sqlite3_bind_text(stmt, 27, player.player_id.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(stmt, 27, player.modifier_branch);
+    sqlite3_bind_text(stmt, 28, player.player_id.c_str(), -1, SQLITE_TRANSIENT);
 
     if (sqlite3_step(stmt) != SQLITE_DONE) {
         spdlog::error("save_player: failed to update player {}: {}", player.player_id, sqlite3_errmsg(db_fsd));

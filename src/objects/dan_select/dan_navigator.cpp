@@ -192,6 +192,42 @@ Exam DanNavigator::parse_exam(const rapidjson::Value& e) {
     return exam;
 }
 
+// Arcade dan before Green had no per-song exams, only whole-course ones, so
+// per-song borders are summed into a single whole-course border at load time
+// (display and judgement then treat the exam as gothrough; dan.json itself is
+// untouched). Gauge is a percentage and cannot be summed: keep its strictest
+// border instead.
+void aggregate_per_song_exams(std::vector<Exam>& exams) {
+    for (Exam& ex : exams) {
+        if (!ex.per_song()) {
+            continue;
+        }
+        if (ex.type == "gauge") {
+            ex.red = *std::max_element(ex.song_red.begin(), ex.song_red.end());
+            ex.gold = ex.song_gold.empty() ? ex.red
+                                           : *std::max_element(ex.song_gold.begin(), ex.song_gold.end());
+        } else {
+            int red = 0;
+            int gold = 0;
+            bool gold_full = false;
+            for (size_t i = 0; i < ex.song_red.size(); i++) {
+                red += ex.song_red[i];
+                const int g = i < ex.song_gold.size() ? ex.song_gold[i] : Exam::GOLD_FULL;
+                if (g == Exam::GOLD_FULL) {
+                    gold_full = true;
+                } else {
+                    gold += g;
+                }
+            }
+            ex.red = red;
+            ex.gold = gold_full ? Exam::GOLD_FULL : gold;
+        }
+        ex.song_red.clear();
+        ex.song_gold.clear();
+        ex.gothrough = true;
+    }
+}
+
 std::optional<DanSongEntry> DanNavigator::load_song_entry(const rapidjson::Value& chart,
                                                           std::pair<std::string, std::string>* titles_out) {
     try {
@@ -257,7 +293,7 @@ std::optional<DanSongEntry> DanNavigator::load_song_entry(const rapidjson::Value
             hidden = !chart["title_show"].GetBool();
         }
 
-        return DanSongEntry{*path_opt, genre, diff, level, hidden, genre_label};
+        return DanSongEntry{*path_opt, genre >= 0 && genre <= 8 ? genre : 0, diff, level, hidden, genre_label};
     } catch (...) {
         spdlog::warn("DanNavigator: failed to parse song entry");
         return std::nullopt;
@@ -306,7 +342,11 @@ std::optional<DanBoxData> DanNavigator::load_dan_box_data(const fs::path& json_p
     if (doc.HasMember("dan_index") && doc["dan_index"].IsInt()) {
         dan_index = doc["dan_index"].GetInt();
     } else if (doc.HasMember("danIndex") && doc["danIndex"].IsInt()) {
-        dan_index = doc["danIndex"].GetInt();
+        // TaikoNauts danIndex counts 初段 as 5 (玄人 15, 達人 18, 外伝 19);
+        // the internal scale counts 初段 as 11 (十級 0 .. 十段 20, 玄人 21,
+        // 達人 24). Without the shift 十段 (14) displayed as 四段.
+        const int v = doc["danIndex"].GetInt();
+        dan_index = v >= 0 ? std::min(v + 6, 24) : -1;
     } else {
         try {
             std::string dir = json_path.parent_path().filename().string();
@@ -357,7 +397,8 @@ std::optional<DanBoxData> DanNavigator::load_dan_box_data(const fs::path& json_p
                         chart.HasMember("isHidden") && chart["isHidden"].IsBool() && chart["isHidden"].GetBool();
                     auto meta = song_metadata(song_path);
                     const int level = meta->course_data.contains(diff) ? meta->course_data.at(diff).level : 10;
-                    songs.push_back(DanSongEntry{song_path, static_cast<int>(get_genre_index(genre_label)), diff,
+                    const int genre_index = static_cast<int>(get_genre_index(genre_label));
+                    songs.push_back(DanSongEntry{song_path, genre_index >= 0 && genre_index <= 8 ? genre_index : 0, diff,
                                                  level, hidden, genre_label});
                     std::pair<std::string, std::string> t;
                     if (global_data.config) {
@@ -460,6 +501,8 @@ std::optional<DanBoxData> DanNavigator::load_dan_box_data(const fs::path& json_p
             exams.push_back(ex);
         }
     }
+
+    aggregate_per_song_exams(exams);
 
     // TaikoNauts-style image fields: a path beside dan.json (danPlatePath and
     // friends). An empty/absent field falls back to the conventional file name
@@ -1014,7 +1057,15 @@ void DanNavigator::draw() {
     for (auto& b : boxes) {
         float pos = b->position;
         if (pos >= -156 * tex.screen_scale && pos <= tex.screen_width + 144 * tex.screen_scale && fn_draw_box.valid()) {
-            fn_draw_box(lua_paint, b.get());
+            auto r = fn_draw_box(lua_paint, b.get());
+            if (!r.valid()) {
+                static bool logged = false;
+                if (!logged) {
+                    logged = true;
+                    sol::error err = r;
+                    spdlog::error("DanSelect:draw_box error ({})", err.what());
+                }
+            }
         }
     }
 

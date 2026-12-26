@@ -1,9 +1,58 @@
 #include "box_folder.h"
 
+#include <cmath>
+
 #include "../../../libs/audio/audio.h"
+#include "color_utils.h"
+
+namespace {
+
+// A stable, distinct colour for a custom genre (box.def #GENRE that is not one
+// of the standard genres), derived from the folder name so every such folder
+// keeps its own colour without needing #BOXCOLOR in its box.def.
+Color custom_genre_color(const std::string& name) {
+    unsigned hash = 2166136261u;
+    for (unsigned char c : name) {
+        hash = (hash ^ c) * 16777619u;
+    }
+    const float hue = static_cast<float>(hash % 360) / 60.0f;
+    const float sat = 0.72f;
+    const float val = 0.86f;
+    const float chroma = val * sat;
+    const float x = chroma * (1.0f - std::fabs(std::fmod(hue, 2.0f) - 1.0f));
+    const float m = val - chroma;
+    float r = 0, g = 0, b = 0;
+    if (hue < 1) { r = chroma; g = x; }
+    else if (hue < 2) { r = x; g = chroma; }
+    else if (hue < 3) { g = chroma; b = x; }
+    else if (hue < 4) { g = x; b = chroma; }
+    else if (hue < 5) { r = x; b = chroma; }
+    else { r = chroma; b = x; }
+    auto channel = [&](float v) { return static_cast<unsigned char>(std::round((v + m) * 255.0f)); };
+    return Color(channel(r), channel(g), channel(b), 255);
+}
+
+} // namespace
 
 FolderBox::FolderBox(const fs::path& path, const BoxDef& box_def) : BaseBox(path, box_def) {
     this->text_name = box_def.name;
+    // Genre folders carry their genre colour even when box.def has no
+    // #BOXCOLOR/#BACKCOLOR: without this every folder kept the green folder
+    // texture. An explicit box.def colour still wins (back_color is set).
+    if (back_color.empty() && collection.empty()) {
+        const auto it = DEFAULT_COLORS.find(genre_index);
+        if (it != DEFAULT_COLORS.end() && it->second[0].has_value()) {
+            back_color = {*it->second[0]};
+            if (it->second[1].has_value()) {
+                fore_color = *it->second[1];
+            }
+            gradients = GradientTextures(back_color);
+        } else if (genre_index == GenreIndex::DEFAULT && !genre_label.empty()) {
+            back_color = {custom_genre_color(text_name)};
+            fore_color = darken_color(back_color.front());
+            gradients = GradientTextures(back_color);
+        }
+    }
     enter_fade = std::make_unique<FadeAnimation>(250);
 }
 

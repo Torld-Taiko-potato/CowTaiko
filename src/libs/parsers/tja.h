@@ -29,6 +29,7 @@ struct Modifiers {
     int random = 0;
     uint32_t seed = 0;
     int subdiff = 0;
+    int branch_fix = 0; // 0 = follow performance, 1 = normal, 2 = expert, 3 = master
     bool skip = false;
     bool no_kusudama = false;
     // 2P: kusudamas only stay where both charts have one (llround(hit_ms)); the rest become balloons

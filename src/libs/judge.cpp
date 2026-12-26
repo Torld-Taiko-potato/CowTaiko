@@ -440,6 +440,12 @@ void JudgeCore::evaluate_branch(double current_ms) {
     BranchDifficulty chosen;
     if (branch_checkpoint_index < branch_history.size()) {
         chosen = branch_history[branch_checkpoint_index];
+    } else if (modifiers.branch_fix >= 1 && modifiers.branch_fix <= 3) {
+        // branch-fix modifier: pin every branch section to one course
+        chosen = modifiers.branch_fix == 2   ? BranchDifficulty::EXPERT
+                 : modifiers.branch_fix == 3 ? BranchDifficulty::MASTER
+                                             : BranchDifficulty::NORMAL;
+        branch_history.push_back(chosen);
     } else {
         chosen = (count >= e_req && count < m_req && e_req >= 0) ? BranchDifficulty::EXPERT
                  : (count >= m_req)                              ? BranchDifficulty::MASTER

@@ -107,7 +107,7 @@ inline const std::map<GenreIndex, std::set<std::string>> GENRE_MAP = {
     {GenreIndex::JPOP, {"J-POP", "ポップス"}},
     {GenreIndex::ANIME, {"ANIME", "アニメ"}},
     {GenreIndex::CHILDREN, {"CHILDREN", "どうよう", "キッズ"}},
-    {GenreIndex::VOCALOID, {"VOCALOID", "ボーカロイド"}},
+    {GenreIndex::VOCALOID, {"VOCALOID", "ボーカロイド", "ボーカロイド曲", "ボーカロイド™曲"}},
     {GenreIndex::VARIETY, {"VARIETY", "バラエティー", "バラエティ"}},
     {GenreIndex::CLASSICAL, {"CLASSICAL", "クラシック"}},
     {GenreIndex::GAME, {"GAME", "ゲームミュージック"}},
@@ -128,6 +128,11 @@ inline GenreIndex get_genre_index(const std::string& genreString) {
         if (genreSet.contains(genreUpper)) {
             return genreIndex;
         }
+    }
+    // TaikoNauts-style labels sometimes carry a trailing 曲 (e.g. ボーカロイド曲).
+    const std::string suffix = "曲";
+    if (genreUpper.size() > suffix.size() && genreUpper.ends_with(suffix)) {
+        return get_genre_index(genreUpper.substr(0, genreUpper.size() - suffix.size()));
     }
     return GenreIndex::DEFAULT;
 }

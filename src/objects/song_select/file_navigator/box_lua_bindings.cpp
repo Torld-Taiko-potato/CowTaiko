@@ -245,7 +245,12 @@ void register_song_select_lua_bindings(sol::state& lua) {
             return k < self.song_masked.size() && self.song_masked[k];
         },
         "song_count", [](DanBox& self) { return static_cast<int>(self.songs.size()); }, "song_genre",
-        [](DanBox& self, double i) { return self.songs[static_cast<int>(i)].genre_index; }, "song_difficulty",
+        [](DanBox& self, double i) {
+            // genre_banner only has frames 0..8; an unknown genre (DEFAULT=9)
+            // threw in draw_texture and aborted the rest of the box drawing.
+            const int genre = self.songs[static_cast<int>(i)].genre_index;
+            return genre >= 0 && genre <= 8 ? genre : 0;
+        }, "song_difficulty",
         [](DanBox& self, double i) { return self.songs[static_cast<int>(i)].difficulty; }, "song_level",
         [](DanBox& self, double i) { return self.songs[static_cast<int>(i)].level; }, "chip_name",
         [](DanBox& self) { return self.name_text(); }, "hori_name", [](DanBox& self) { return self.hori_name.get(); },

@@ -33,6 +33,7 @@ struct PlayerData {
     bool modifier_inverse = false;
     int modifier_random = 0;
     bool modifier_skip = false;
+    int modifier_branch = 0; // branch fix: 0 off, 1 normal, 2 expert, 3 master
     int neiro_index = 0;
     Color chara_color_1 = Color{0x68, 0xBF, 0xC0, 0xFF};
     Color chara_color_2 = Color{0xF9, 0x47, 0x28, 0xFF};
@@ -210,5 +211,6 @@ inline Modifiers player_data_to_modifiers(const PlayerData& pd) {
     m.inverse = pd.modifier_inverse;
     m.random = pd.modifier_random;
     m.skip = pd.modifier_skip;
+    m.branch_fix = pd.modifier_branch;
     return m;
 }

@@ -6,6 +6,8 @@
 #include <regex>
 
 #include "../libs/cowtaiko_mode.h"
+#include "../libs/gfx.h"
+#include "../libs/gfx/text.h"
 #include "../libs/file/script.h"
 #include "../libs/input/input.h"
 #include "../libs/network/online_songs.h"
@@ -475,6 +477,31 @@ void DanSelectScreen::draw() {
     if (state == SongSelectState::SONG_SELECTED) {
         if (scene && confirm_fade->attribute > 0) {
             scene->draw_confirm(confirm_fade->attribute, confirm_index);
+            // The OPTION entry (modifiers such as auto play) is only drawn by
+            // skins that ship a confirm_box/option texture; PyTaikoGreen does
+            // not, so the entry was invisible and unreachable in practice.
+            // Draw a fallback pill under the confirm box for such skins.
+            if (!modifier_selector.has_value() && !tex.has_texture("dan_select/confirm_box/option")) {
+                const float s = tex.screen_height / 720.0f;
+                const float fade = static_cast<float>(confirm_fade->attribute);
+                const std::string label = "オプション";
+                const int font_size = static_cast<int>(28 * s);
+                Font font = font_manager.get_font(label, font_size);
+                const Vec2 dim = measure_text_ex(font, label.c_str(), static_cast<float>(font_size), 1.0f);
+                const float pad_x = 26 * s;
+                const float pad_y = 8 * s;
+                const float width = dim.x + pad_x * 2;
+                const Rect pill{tex.draw_offset_x + (1280.0f * s - width) / 2.0f,
+                                tex.draw_offset_y + 478.0f * s, width, dim.y + pad_y * 2};
+                const bool selected = confirm_index == CONFIRM_OPTION;
+                draw_rectangle_rounded(pill, 0.5f, 8,
+                                       ::fade(selected ? Color(255, 170, 0, 235) : Color(0, 0, 0, 180), fade));
+                draw_rectangle_rounded_lines_ex(pill, 0.5f, 8, (selected ? 4.0f : 2.0f) * s,
+                                                ::fade(Color::WHITE, fade));
+                draw_text_ex(font, label.c_str(), Vec2{pill.x + pad_x, pill.y + pad_y},
+                             static_cast<float>(font_size), 1.0f,
+                             ::fade(selected ? Color::BLACK : Color::WHITE, fade));
+            }
         }
         if (modifier_selector.has_value()) {
             sol::protected_function fn_draw_modifier =

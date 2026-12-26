@@ -19,7 +19,7 @@ inline bool neiro_in_option_panel() {
 
 class ModifierSelector {
 private:
-    static const std::array<std::string, 5> BASE_MOD_NAMES;
+    static const std::array<std::string, 6> BASE_MOD_NAMES;
 
     std::vector<std::string> mod_names;
 
