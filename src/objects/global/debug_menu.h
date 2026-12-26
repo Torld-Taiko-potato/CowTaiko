@@ -272,6 +272,14 @@ public:
 
         debug_draw_log_prev.swap(debug_draw_log);
         debug_draw_log.clear();
+        // Indices into the previous frame's log are stale after the swap:
+        // the new log may be shorter (scene change, texture reload).
+        if (hovered_log_index >= std::ssize(debug_draw_log_prev)) {
+            hovered_log_index = -1;
+        }
+        if (selected_log_index >= std::ssize(debug_draw_log_prev)) {
+            selected_log_index = -1;
+        }
 
         const bool textures_tab_active = open && active_tab == 0;
         debug_log_draws = open; // click-to-select needs a log on every tab
@@ -505,6 +513,9 @@ public:
                         expanded_subsets.insert(vr.subset);
                     }
                 } else {
+                    if (vr.log_index < 0 || vr.log_index >= std::ssize(debug_draw_log_prev)) {
+                        return;
+                    }
                     const DrawLogEntry& e = debug_draw_log_prev[vr.log_index];
                     has_selection = true;
                     selected_name = e.name;
@@ -1258,6 +1269,9 @@ private:
 
     // Selects a texture clicked on screen, expanding its group and scrolling it into view.
     void focus_entry(int log_index) {
+        if (log_index < 0 || log_index >= std::ssize(debug_draw_log_prev)) {
+            return;
+        }
         const DrawLogEntry& e = debug_draw_log_prev[log_index];
         has_selection = true;
         selected_name = e.name;
@@ -1269,7 +1283,9 @@ private:
 
         int row = 0;
         for (int i = 0; i < std::ssize(visible_rows); i++) {
-            if (!visible_rows[i].is_header && is_selected_entry(debug_draw_log_prev[visible_rows[i].log_index])) {
+            if (!visible_rows[i].is_header && visible_rows[i].log_index >= 0 &&
+                visible_rows[i].log_index < std::ssize(debug_draw_log_prev) &&
+                is_selected_entry(debug_draw_log_prev[visible_rows[i].log_index])) {
                 row = i;
                 selected_log_index = visible_rows[i].log_index;
                 break;
@@ -1435,8 +1451,14 @@ private:
                 continue;
             }
 
+            if (vr.log_index < 0 || vr.log_index >= std::ssize(debug_draw_log_prev)) {
+                continue;
+            }
             const DrawLogEntry& e = debug_draw_log_prev[vr.log_index];
-            const DrawLogEntry* hovered = hovered_log_index >= 0 ? &debug_draw_log_prev[hovered_log_index] : nullptr;
+            const DrawLogEntry* hovered =
+                (hovered_log_index >= 0 && hovered_log_index < std::ssize(debug_draw_log_prev))
+                    ? &debug_draw_log_prev[hovered_log_index]
+                    : nullptr;
             bool is_hovered = hovered && hovered->name == e.name && hovered->index == e.index;
             bool is_selected = selected && selected->name == e.name && selected->index == e.index;
             if (is_selected) {
@@ -1467,7 +1489,7 @@ private:
 
         const Rect* box_rect = nullptr;
         std::string box_name;
-        if (hovered_log_index >= 0) {
+        if (hovered_log_index >= 0 && hovered_log_index < std::ssize(debug_draw_log_prev)) {
             box_rect = &debug_draw_log_prev[hovered_log_index].rect;
             box_name = debug_draw_log_prev[hovered_log_index].name;
         } else if (const Rect* r = find_selected_rect()) {
