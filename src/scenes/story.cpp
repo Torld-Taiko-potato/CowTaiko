@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <random>
 
@@ -104,7 +105,13 @@ namespace {
     std::string effective_win_label(const story_data::Node& node,
                                     const std::string& player_name) {
         if (torld_special_boss(node, player_name)) {
-            return "不可0・可2以下＋ノルマクリアで完奏！";
+            return "不可0・可2以下＋高スコア＋ノルマクリア！";
+        }
+        if (node.boss && node.chapter == 6 && !node.scripted_lose) {
+            // Final boss: 2P score battle against the AI shadow.
+            // Stage 2 (Yukio) also needs 20+ drumroll hits.
+            return node.id == 54 ? "高スコア＋連打20打以上＋ノルマクリア！"
+                                 : "ラスボスより高スコア＋ノルマクリア！";
         }
         // Every story battle also requires a norma (gauge) clear.
         return story_data::win_condition_label(node, story_difficulty_multiplier(player_name)) +
@@ -437,7 +444,11 @@ void StoryScreen::on_screen_start() {
     if (global_data.story_battle.pending_result) {
         apply_battle_result();
     }
-    if (selected_node == NO_NODE) {
+    if (story_data::save().final_reset) {
+        // Fake data reset: the map looks brand new, prologue only.
+        selected_node = -1;
+        active_node = NO_NODE;
+    } else if (selected_node == NO_NODE) {
         selected_node = story_data::save().node;
     }
     audio.load_sound(resolve_skin_path("Sounds/campaign/kinotake_bgm.ogg"), "story_bgm_map");
@@ -464,18 +475,19 @@ void StoryScreen::advance_to(int next_id) {
         save.visited_nodes.push_back(active_node);
     }
     if (!replaying && from && from->id == 55) { // final chapter: data-reset dialogue
-        // Final boss stage 2 win -> fake data reset staging: progress
-        // looks wiped back to the prologue (level/items/clears are kept
-        // underneath). Picking the prologue then advances to stage 3.
+        // Final boss stage 2 win -> fake data reset (user request,
+        // THERE IS NO GAME style): the game actually exits here.
+        // On the next launch the story map looks brand new -- only
+        // the prologue, Lv1 HUD -- while the real save (level, items,
+        // clears, visited) is kept underneath. Picking that prologue
+        // is in fact final boss stage 3 (see enter_node).
         save.final_reset = true;
         save.chapter = 1;
         save.node = -1;
         selected_node = -1;
         active_node = NO_NODE;
-        message = "データがリセットされた……？";
-        state = State::Map;
         story_data::store_save();
-        return;
+        std::_Exit(0);
     }
     if (replaying) {
         // Revisiting a cleared stage: back to the map, progress untouched.
@@ -732,6 +744,8 @@ std::optional<Screens> StoryScreen::start_battle(const story_data::Node& node) {
     global_data.story_battle.node_id = node.id;
     global_data.story_battle.enemy = node.enemy;
     global_data.story_battle.boss = node.boss;
+    global_data.story_battle.score_battle =
+        node.boss && node.chapter == 6 && !node.scripted_lose;
     global_data.story_battle.difficulty_multiplier = story_difficulty_multiplier(player_name);
     global_data.story_battle.chapter = node.chapter;
     // Enemy HP is on the story damage scale (GOOD = 2), so the
@@ -753,10 +767,13 @@ std::optional<Screens> StoryScreen::start_battle(const story_data::Node& node) {
         // multiplier and milk do not apply). Draining it all is the
         // special ending.
         hp = 20000;
-    } else if (save.milk > 0) {
+    } else if (save.milk > 0 && !global_data.story_battle.score_battle) {
         --save.milk;
         hp = hp * 4 / 5;
         story_data::store_save();
+    }
+    if (global_data.story_battle.score_battle) {
+        hp = 1; // no enemy HP in the final boss score battle
     }
     global_data.story_battle.enemy_hp_max = hp;
     return on_screen_end(Screens::STORY_GAME);
@@ -856,7 +873,13 @@ std::optional<Screens> StoryScreen::update() {
             // (cleared ones included, so they can be revisited).
             const story_data::SaveData& save = story_data::save();
             std::vector<int> unlocked;
+            if (save.final_reset) {
+                unlocked.push_back(-1); // fake reset: prologue only
+            }
             for (const story_data::Node& n : story_data::chapter().nodes) {
+                if (save.final_reset) {
+                    break;
+                }
                 if constexpr (STORY_DEBUG) {
                     // Debug: free map movement, locked stages included.
                     // Entering one counts as a replay, so progress is
@@ -1100,13 +1123,20 @@ void StoryScreen::draw_hero(float x, float y, float scale_mul, AnimIndex anim, b
 
 void StoryScreen::draw_hud() {
     const story_data::SaveData& save = story_data::save();
+    // Fake data reset: HUD also looks like a brand-new save.
+    const bool fresh = save.final_reset;
     draw_panel(24, 20, 500, 64, Color(0, 0, 0, 150));
-    draw_story_text(player_name + "　Lv" + std::to_string(save.level) + "　EXP " + std::to_string(save.exp) + "/" +
-                  std::to_string(story_data::exp_for_next_level(save.level)),
+    draw_story_text(player_name + "　Lv" + std::to_string(fresh ? 1 : save.level) + "　EXP " +
+                  std::to_string(fresh ? 0 : save.exp) + "/" +
+                  std::to_string(story_data::exp_for_next_level(fresh ? 1 : save.level)),
               42, 28, 26, Color::WHITE);
-    draw_story_text("Cowコイン " + std::to_string(cowtaiko::cow_coins()) + "　ミルク" + std::to_string(save.milk) +
-                  "　お守り" + std::to_string(save.charm),
+    draw_story_text("Cowコイン " + std::to_string(fresh ? 0 : cowtaiko::cow_coins()) + "　ミルク" +
+                  std::to_string(fresh ? 0 : save.milk) +
+                  "　お守り" + std::to_string(fresh ? 0 : save.charm),
               42, 56, 22, Color(255, 230, 150, 255));
+    if (fresh) {
+        return;
+    }
     if (!save.special_ends.empty()) {
         std::string text = "特殊エンディング回収";
         for (const int number : save.special_ends) {
@@ -1134,6 +1164,9 @@ void StoryScreen::draw_map() {
     draw_background(map_background(map_chapter), "story/map_bg");
     draw_story_text(story_data::chapter().title_for(map_chapter), 0, 92, 40, Color::WHITE, true);
     for (const story_data::Node& node : story_data::chapter().nodes) {
+        if (save.final_reset && node.id != -1) {
+            continue; // fake reset: only the prologue exists
+        }
         if (node.chapter != map_chapter) {
             continue;
         }
@@ -1141,9 +1174,10 @@ void StoryScreen::draw_map() {
         const float y = node.map_y * 720.0f - 36;
         const bool current = node.id == (selected_node != NO_NODE ? selected_node : save.node);
         const bool done =
-            std::find(save.visited_nodes.begin(), save.visited_nodes.end(), node.id) !=
-                save.visited_nodes.end() ||
-            story_data::is_chapter_cleared(node.chapter);
+            !save.final_reset &&
+            (std::find(save.visited_nodes.begin(), save.visited_nodes.end(), node.id) !=
+                 save.visited_nodes.end() ||
+             story_data::is_chapter_cleared(node.chapter));
         std::string icon = "story/node_talk";
         switch (node.type) {
         case story_data::NodeType::Battle: icon = "story/node_battle"; break;
@@ -1171,7 +1205,9 @@ void StoryScreen::draw_map() {
         draw_panel(240, 640, 800, 52, Color(0, 0, 0, 170));
         draw_story_text(message, 0, 652, 26, Color(255, 240, 180, 255), true);
     } else {
-        draw_story_text(STORY_DEBUG
+        draw_story_text(save.final_reset
+                            ? "ドンで進む　戻るキーでエントリーへ"
+                            : STORY_DEBUG
                             ? "左右カッでステージ選択（Debug: 未解禁も可）　F8でオート切替　ドンで進む"
                             : "左右カッでステージ選択　ドンで進む　戻るキーでエントリーへ",
                         0, 676, 24, Color::WHITE, true);
@@ -1457,8 +1493,10 @@ void StoryScreen::draw() {
 
 // ---- story battle ----
 // The battle itself is the enso_battle screen (BattleGameScreen): the
-// story enemy is fielded as its boss, so the enemy display, HP gauge,
-// hit effects and stage all come from enso_battle. Story only supplies
+// story enemy is fielded as a single enemy -- a boss only when the
+// node is a boss (normal enemies are smaller, with no boss staging) --
+// so the enemy display, HP gauge, hit effects and stage all come from
+// enso_battle. Story only supplies
 // the setup (stage / HP / attack from level and items), the miss heal,
 // and the win/lose hand-back through global_data.story_battle.
 
@@ -1478,7 +1516,8 @@ Modifiers StoryGameScreen::get_player_modifiers(PlayerNum pn) {
 BattleGameScreen::Setup StoryGameScreen::battle_setup() const {
     Setup setup;
     setup.stage = global_data.story_battle.boss ? 2 : 1;
-    setup.boss = true;
+    setup.boss = global_data.story_battle.boss;
+    setup.score_battle = global_data.story_battle.score_battle;
     setup.boss_hp_max = std::max(1, global_data.story_battle.enemy_hp_max);
     setup.boss_hp = setup.boss_hp_max;
     const story_data::SaveData& save = story_data::save();
@@ -1535,6 +1574,9 @@ void StoryGameScreen::on_battle_note(const Note& note, Judgments judgment) {
         last_miss_se_ms = now;
         play_se("story_se_miss", 0.7f);
     }
+    if (score_battle()) {
+        return; // no enemy HP to heal in the final boss score battle
+    }
     // The enemy takes a little sound back. Each cowbell charm held has
     // a 1-in-5 chance to negate that heal (independent per charm).
     bool negated = false;
@@ -1545,6 +1587,69 @@ void StoryGameScreen::on_battle_note(const Note& note, Judgments judgment) {
     if (!negated) {
         heal_boss(1); // scaled to story damage (GOOD = 2)
     }
+}
+
+void StoryGameScreen::create_players() {
+    if (!score_battle()) {
+        GameScreen::create_players();
+        return;
+    }
+    // Final boss 2P score battle (user request): the player plays the
+    // top lane, the shadow (other-timeline self) plays the bottom
+    // lane with the AI battle machinery -- autoplay whose judgments
+    // come from AIBrain rates that track the player's own tally.
+    const PlayerNum human_seat = global_data.player_num;
+    const PlayerNum ai_seat = human_seat == PlayerNum::P1 ? PlayerNum::P2 : PlayerNum::P1;
+    const int human_index = static_cast<int>(human_seat);
+    const int ai_index = static_cast<int>(ai_seat);
+    global_data.session_data[ai_index] = global_data.session_data[human_index];
+    const int difficulty = global_data.session_data[human_index].selected_difficulty;
+    const fs::path song = global_data.session_data[human_index].selected_song;
+    parser_2p = SongParser(song, static_cast<int>(start_delay), ai_seat);
+
+    Modifiers human_mods = get_player_modifiers(human_seat);
+    Modifiers ai_mods = human_mods; // same speed / chart options as the player
+    ai_mods.auto_play = true;
+    players.push_back(std::make_unique<Player>(parser, human_seat, difficulty, false, human_mods));
+    players.back()->allow_papamama();
+    players.push_back(std::make_unique<Player>(parser_2p, ai_seat, difficulty, true, ai_mods));
+
+    Player& ai = *players[1];
+    // The shadow is the player from another timeline: same appearance,
+    // darkened.
+    if (auto pd = scores_manager.get_player_data(get_player_id(human_seat))) {
+        PlayerData shadow = *pd;
+        shadow.username = global_data.story_battle.enemy;
+        shadow.title.clear();
+        shadow.chara_color_1 = Color{35, 35, 48, 255};
+        shadow.chara_color_2 = Color{20, 20, 28, 255};
+        shadow.chara_color_3 = Color{90, 90, 110, 255};
+        ai.apply_replay_appearance(shadow);
+    }
+    ai.hide_gauge = true;
+    ai.hide_score_counter = true; // scores are shown in the story HUD
+    ai.hide_ending_anim = true;
+    ai.skip_ending_anim = true;
+    ai.hide_lane_badges();
+    ai.use_lane_cover("battle_2p_lane_cover");
+    ai.use_ai_lane(false);
+    players[0]->kusudama_partner = players[1].get();
+    players[1]->kusudama_partner = players[0].get();
+
+    const int node_id = global_data.story_battle.node_id;
+    ai_brain = AIBrain{};
+    ai_brain.condition = global_data.story_battle.difficulty_multiplier > 1 ? 0.99
+                         : node_id == 53 ? 0.93
+                         : node_id == 54 ? 0.96
+                                         : 0.99;
+    ai.autoplay_judge = [this](const Note&) {
+        AITally tally{good_count, ok_count, miss_count,
+                      players.empty() ? 0 : players[0]->result().drumroll};
+        return ai_pick_judgment(ai_brain.rates(tally),
+                                std::uniform_real_distribution<double>(0.0, 1.0)(ai_rng));
+    };
+    apply_personal_best(*players[0]);
+    set_players_audio_end();
 }
 
 void StoryGameScreen::initialize_chart(const fs::path& song) {
@@ -1558,21 +1663,7 @@ void StoryGameScreen::initialize_chart(const fs::path& song) {
 
 void StoryGameScreen::on_screen_start() {
     BattleGameScreen::on_screen_start();
-    tex.load_folders("story", {"story"}); // story enemy for the overlay
-    {
-        // Don-chan under the special-move gauge, in the player's
-        // colours / face like on the story map.
-        auto pd = scores_manager.get_player_data(get_player_id(global_data.player_num));
-        hero = make_chara_from_player_data(pd ? &*pd : nullptr);
-        if (pd) {
-            hero->set_don_colors(pd->chara_color_1, pd->chara_color_2, pd->chara_color_3);
-            hero->apply_face(pd->chara_face_index);
-        } else {
-            hero->set_don_colors(chara_default_color_1(global_data.player_num),
-                                 chara_default_color_2(global_data.player_num), {249, 240, 225, 255});
-        }
-        hero->set_anim(AnimIndex::DON_GENERAL1P_ITEM_LOOP);
-    }
+    tex.load_folders("story", {"story"}); // Moko / story enemy for the overlay
     load_story_sounds();
     play_se(global_data.story_battle.boss ? "story_se_shadow" : "story_se_battle_start");
     play_se(global_data.story_battle.boss ? "story_se_boss_voice" : "story_se_start_voice");
@@ -1580,11 +1671,8 @@ void StoryGameScreen::on_screen_start() {
 
 std::optional<Screens> StoryGameScreen::update() {
     auto next = BattleGameScreen::update();
-    if (hero) {
-        hero->update(get_current_ms());
-    }
     // Enemy HP milestones: a knock at half, a heavier land at a quarter.
-    const int hp = boss_hp_value();
+    const int hp = score_battle() ? 0 : boss_hp_value();
     const int hp_max = boss_hp_max_value();
     if (prev_boss_hp >= 0 && hp_max > 0 && hp < prev_boss_hp) {
         if (prev_boss_hp > hp_max / 2 && hp <= hp_max / 2 && hp > 0) {
@@ -1602,7 +1690,18 @@ std::optional<Screens> StoryGameScreen::update() {
         bool won = boss_hp_value() <= 0;
         if (const story_data::Node* node =
                 story_data::chapter().find(global_data.story_battle.node_id)) {
-            if (global_data.story_battle.difficulty_multiplier > 1 && node->boss &&
+            if (score_battle()) {
+                // Final boss: outscore the AI shadow on the bottom lane.
+                won = players.size() > 1 &&
+                      players[0]->get_score() > players[1]->get_score();
+                if (node->id == 54) {
+                    // Stage 2 (Yukio): 20+ drumroll hits as well.
+                    won = won && players[0]->get_result_score().total_drumroll >= 20;
+                }
+                if (global_data.story_battle.difficulty_multiplier > 1) {
+                    won = won && miss_count == 0 && ok_count <= 2;
+                }
+            } else if (global_data.story_battle.difficulty_multiplier > 1 && node->boss &&
                 node->chapter == 6 && !node->scripted_lose) {
                 // Torld-name special boss exam: miss 0, OK 2 or fewer.
                 won = miss_count == 0 && ok_count <= 2;
@@ -1638,22 +1737,39 @@ std::optional<Screens> StoryGameScreen::update() {
         won = won && norma_clear;
         global_data.story_battle.won = won;
         // The enso "battle power" number is granted as Cow coins instead.
-        global_data.story_battle.power_coins = battle_power_value();
+        global_data.story_battle.power_coins =
+            score_battle() && players.size() > 1
+                ? std::max(0, players[0]->get_score() - players[1]->get_score()) / 10000
+                : battle_power_value();
         global_data.story_battle.pending_result = true;
     }
     return next;
 }
 
-void StoryGameScreen::draw() {
-    BattleGameScreen::draw();
-    if (hero) {
-        // Where Amitie stood under the special-move gauge.
-        const float s = scale();
-        hero->draw(130.0f * s, 690.0f * s, 0.85f);
-    }
-}
-
 void StoryGameScreen::draw_battle_hud() {
+    if (score_battle() && players.size() > 1) {
+        // Final boss score battle: both scores, no HP / Cow coin counter.
+        const int mine = players[0]->get_score();
+        const int theirs = players[1]->get_score();
+        draw_story_text("あなた " + std::to_string(mine) + "　" +
+                            global_data.story_battle.enemy + " " + std::to_string(theirs),
+                        545, 18, 26, Color::WHITE);
+        const int diff = mine - theirs;
+        draw_story_text(std::string("スコア差 ") + (diff >= 0 ? "+" : "") +
+                            std::to_string(diff) +
+                            (global_data.story_battle.difficulty_multiplier > 1
+                                 ? "（可" + std::to_string(ok_count) + " 不可" +
+                                       std::to_string(miss_count) + "）"
+                                 : ""),
+                        545, 52, 22, Color(255, 240, 180, 255));
+        if (global_data.story_battle.node_id == 54) {
+            draw_story_text("連打 " +
+                                std::to_string(players[0]->get_result_score().total_drumroll) +
+                                " / 20",
+                            545, 84, 22, Color(255, 240, 180, 255));
+        }
+        return;
+    }
     // Cow coins earned so far (the old battle-power number), where the
     // enso power panel used to be.
     draw_story_text("Cowコイン +" + std::to_string(battle_power_value()), 16, 178, 26,

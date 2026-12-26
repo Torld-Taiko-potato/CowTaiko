@@ -24,7 +24,9 @@ public:
                const std::string& story_enemy = "",
                const std::string& story_background = "");
     void pop_enemy(double ms, int kind);
-    void boss(double ms, int hp, int hp_max);
+    // is_boss=false: story normal enemy (smaller, no boss staging);
+    // score_battle: final boss, no life gauge / HP finish staging
+    void boss(double ms, int hp, int hp_max, bool is_boss = true, bool score_battle = false);
     void hit(double ms, int damage, bool good, bool critical, bool kat, bool big);
     void roll_hit(double ms, int damage);
     void kill(double ms, bool skill);

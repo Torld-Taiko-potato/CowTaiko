@@ -1990,7 +1990,7 @@
           "winCondition": {
             "type": "exam",
             "maxMiss": 25,
-            "minRoll": 120
+            "minRoll": 20
           },
           "lines": [
             {
@@ -2032,19 +2032,19 @@
           "lines": [
             {
               "speaker": "モコ",
-              "text": "……モー？"
+              "text": "……モー？　なんだか、音が……"
             },
             {
               "speaker": "player",
-              "text": "あれ、ここは……ドン？"
+              "text": "あれ？　画面が……ドン？"
             },
             {
               "speaker": "モコ",
-              "text": "最初に戻ったモー！？"
+              "text": "モ、モーーー！？"
             },
             {
               "speaker": "player",
-              "text": "プロローグを選ぶドン……！"
+              "text": "ま、待つドン！　データが――"
             }
           ]
         },
@@ -2060,7 +2060,7 @@
           "difficulty": 4,
           "exp": 600,
           "coins": 600,
-          "song": "cowtaiko/story-songs/Zetsubo e no Toccata/Zetsubo e no Toccata.tja",
+          "song": "cowtaiko/story-songs/Zetsubo e no Toccata Final/Zetsubo e no Toccata.tja",
           "winCondition": {
             "type": "exam",
             "maxOk": 80,

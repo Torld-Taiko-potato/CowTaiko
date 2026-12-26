@@ -2,10 +2,12 @@
 
 #include <memory>
 #include <optional>
+#include <random>
 #include <string>
 
 #include "../libs/cowtaiko_story.h"
 #include "../libs/screen.h"
+#include "../objects/game/ai_match.h"
 #include "../objects/global/chara_3d.h"
 #include "battle.h"
 
@@ -88,12 +90,13 @@ public:
 };
 
 // One story battle: the enso_battle screen (BattleGameScreen) with the
-// story enemy fielded as its boss. Win/lose is handed back through
-// global_data.story_battle; the result screen is the story map itself.
+// story enemy fielded as a single enemy (boss only on boss nodes).
+// The final boss is a 2P score battle: player on the top lane, the
+// AI shadow (autoplay + AIBrain, as in AI battle) on the bottom lane,
+// decided by score instead of enemy HP. Win/lose is handed back
+// through global_data.story_battle; the result screen is the map.
 class StoryGameScreen : public BattleGameScreen {
 private:
-    // Don-chan under the special-move gauge (replaces Amitie).
-    std::unique_ptr<Chara3D> hero;
     bool ended = false;
     int good_count = 0;
     int ok_count = 0;
@@ -101,6 +104,12 @@ private:
     int prev_boss_hp = -1;
     double last_hit_se_ms = 0;
     double last_miss_se_ms = 0;
+    // Final boss score battle: second chart parser + AI brain for the
+    // shadow on the bottom lane.
+    std::optional<SongParser> parser_2p;
+    AIBrain ai_brain;
+    std::mt19937 ai_rng{std::random_device{}()};
+    bool score_battle() const { return global_data.story_battle.score_battle; }
 
 protected:
     Screens select_screen() const override { return Screens::STORY; }
@@ -110,11 +119,12 @@ protected:
     bool records_battle() const override { return false; }
     void on_battle_note(const Note& note, Judgments judgment) override;
     void draw_battle_hud() override;
+    void create_players() override;
+    void release_chart_resources() override { parser_2p.reset(); }
 
 public:
     StoryGameScreen() : BattleGameScreen() {}
     void initialize_chart(const fs::path& song) override;
     void on_screen_start() override;
     std::optional<Screens> update() override;
-    void draw() override;
 };

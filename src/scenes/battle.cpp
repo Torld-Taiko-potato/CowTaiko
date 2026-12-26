@@ -186,7 +186,8 @@ BattleGameScreen::Setup BattleGameScreen::battle_setup() const {
 }
 
 void BattleGameScreen::heal_boss(int amount) {
-    if (boss) {
+    // Story normal enemies share the enemy-HP pool with bosses.
+    if (boss || !story_enemy.empty()) {
         boss_hp = std::min(boss_hp_max, boss_hp + amount);
     }
 }
@@ -217,13 +218,17 @@ void BattleGameScreen::start_battle() {
     story_enemy = setup.story_enemy;
     story_background = setup.story_background;
     skill_damage = setup.skill_damage;
+    score_battle = setup.score_battle;
     ended = false;
     boss_hp = setup.boss_hp;
     field.clear();
-    while (!boss && std::ssize(field) < BATTLE_FIELD_SIZE) {
+    // Story fields a single named enemy (normal or boss); only the
+    // enso mode fields a queue of small enemies for non-boss stages.
+    while (!boss && story_enemy.empty() && std::ssize(field) < BATTLE_FIELD_SIZE) {
         field.push_back(battle_next_enemy(stage, rng));
     }
-    enemy_hp = boss ? 0 : battle_enemy_hp(stage, field.front());
+    enemy_hp = boss || !story_enemy.empty() ? boss_hp
+                                             : battle_enemy_hp(stage, field.front());
     players[0]->on_note_judged = [this](const Note& note, Judgments judgment) { on_note(note, judgment); };
     announce_battle();
 }
@@ -235,8 +240,8 @@ void BattleGameScreen::announce_battle() {
     overlay->reset(JudgePos::X, JudgePos::Y, stage, orbs, best_power, story_enemy,
                    story_background);
     const double now = get_current_ms();
-    if (boss) {
-        overlay->boss(now, boss_hp, boss_hp_max);
+    if (boss || !story_enemy.empty()) {
+        overlay->boss(now, boss_hp, boss_hp_max, boss, score_battle);
     }
     for (const int kind : field) {
         overlay->pop_enemy(now, kind);
@@ -286,8 +291,10 @@ void BattleGameScreen::pop_next() {
 
 void BattleGameScreen::deal(int damage, bool skill) {
     total_damage += damage;
-    if (boss) {
+    if (boss || !story_enemy.empty()) {
+        // Single-enemy HP pool: boss battles and story normal enemies.
         boss_hp = std::max(0, boss_hp - damage);
+        enemy_hp = boss_hp;
         return;
     }
     while (damage >= enemy_hp) {
@@ -322,7 +329,10 @@ void BattleGameScreen::on_note(const Note& note, Judgments judgment) {
     BattleHit hit;
     bool story_hit = false;
     if (!story_enemy.empty()) {
-        if (judgment != Judgments::BAD) {
+        if (score_battle) {
+            // Final boss score battle: notes score, they do not damage.
+            story_hit = judgment != Judgments::BAD;
+        } else if (judgment != Judgments::BAD) {
             story_hit = true;
             const bool big = note.type == NoteType::DON_L || note.type == NoteType::KAT_L;
             double raw;
@@ -376,7 +386,9 @@ void BattleGameScreen::on_note(const Note& note, Judgments judgment) {
             overlay->start_skill(now, move + 1);
         }
         std::uniform_real_distribution<double> roll(0.0, 1.0);
-        if (orbs && orb_chests < BATTLE_MAX_CHESTS && roll(rng) < BATTLE_ORB_CHEST_CHANCE) {
+        if (!story_enemy.empty()) {
+            // Story battles drop no treasure chests.
+        } else if (orbs && orb_chests < BATTLE_MAX_CHESTS && roll(rng) < BATTLE_ORB_CHEST_CHANCE) {
             ++orb_chests;
             if (overlay_active()) {
                 overlay->drop_chest(now, true);
@@ -395,7 +407,9 @@ void BattleGameScreen::update_battle() {
     const int rolls = players[0]->result().drumroll;
     for (; rolls_seen < rolls; ++rolls_seen) {
         int damage;
-        if (story_enemy.empty()) {
+        if (score_battle) {
+            damage = 0; // rolls score; no HP damage in the final boss battle
+        } else if (story_enemy.empty()) {
             damage = battle_roll_damage(attack, rng);
         } else if (boss_hp_max >= 10000) {
             damage = 1;
@@ -414,7 +428,9 @@ void BattleGameScreen::update_battle() {
     }
     if (skill_lands_ms && now >= *skill_lands_ms) {
         skill_lands_ms.reset();
-        deal(skill_damage > 0 ? skill_damage : attack * BATTLE_SKILL_ATTACKS, true);
+        if (!score_battle) {
+            deal(skill_damage > 0 ? skill_damage : attack * BATTLE_SKILL_ATTACKS, true);
+        }
     }
     if (!ended && clock.position() >= players[0]->end_time) {
         ended = true;
@@ -482,7 +498,9 @@ void BattleGameScreen::draw() {
     draw_battle_hud();
     overlay->draw_front(ms);
     // hide_gauge leaves the hit notes' arcs to the screen
-    players[0]->draw_arcs();
+    for (auto& player : players) {
+        player->draw_arcs();
+    }
     draw_overlay();
 }
 

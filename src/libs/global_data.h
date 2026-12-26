@@ -127,6 +127,7 @@ struct StoryBattleSession {
     int power_coins = 0; // battle-power value, granted as Cow coins
     bool debug_auto_play = false; // Debug builds only: temporary story auto (F8); ignored in Release
     int chapter = 1; // story chapter of the current battle (HP / damage scaling)
+    bool score_battle = false; // final boss: 2P score battle vs the AI shadow, no enemy HP
 };
 
 struct CreditSession {

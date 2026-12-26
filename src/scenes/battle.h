@@ -51,8 +51,8 @@ protected:
     // this screen up with their own enemy/HP/attack.
     struct Setup {
         int stage = 1;
-        bool boss = false;
-        int boss_hp = 0;
+        bool boss = false; // true only for boss battles (story normal enemies: false)
+        int boss_hp = 0; // enemy HP (story: normal enemy and boss alike)
         int boss_hp_max = 0;
         int attack = 30;
         bool orbs = false;
@@ -67,6 +67,7 @@ protected:
         // ("story/dialogue_bg_ch3" etc.); empty keeps enso stage art
         std::string story_background;
         int skill_damage = 0; // 0 = attack * BATTLE_SKILL_ATTACKS (enso)
+        bool score_battle = false; // story final boss: score battle, no enemy HP / damage
     };
     virtual Setup battle_setup() const;
     // false: local battle only -- no status fetch, no result submission
@@ -109,6 +110,7 @@ private:
     std::string story_enemy;
     std::string story_background;
     int skill_damage = 0;
+    bool score_battle = false;
     bool ended = false;
     bool gogo = false;
 

@@ -31,8 +31,8 @@ void BattleOverlay::pop_enemy(double ms, int kind) {
     call(fn_pop_enemy, "EnsoBattleOverlay:pop_enemy", ms, kind);
 }
 
-void BattleOverlay::boss(double ms, int hp, int hp_max) {
-    call(fn_boss, "EnsoBattleOverlay:boss", ms, hp, hp_max);
+void BattleOverlay::boss(double ms, int hp, int hp_max, bool is_boss, bool score_battle) {
+    call(fn_boss, "EnsoBattleOverlay:boss", ms, hp, hp_max, is_boss, score_battle);
 }
 
 void BattleOverlay::hit(double ms, int damage, bool good, bool critical, bool kat, bool big) {
