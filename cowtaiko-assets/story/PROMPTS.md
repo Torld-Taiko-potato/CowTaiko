@@ -56,3 +56,8 @@ dialogue_frame / hp_frame / hp_fill / node_* は process_generated.py で
 `nodes.png`（6列、各96x96）シートで、texture.json の各キーに
 `"file"` 共有＋`"crop": [[x,y,w,h]]` を指定。背景・会話枠・HPバーは
 他画面と同じく個別PNG。
+
+
+## 黒い影 enemy_shadow（576x720、個別PNG）
+プロローグの敵。真っ黒いどんちゃん型シルエット＋白く光る目と口、白フチ。
+マゼンタ背景で生成しクロマキー＋白フチ加工。texture.json に enemy_shadow 追加。

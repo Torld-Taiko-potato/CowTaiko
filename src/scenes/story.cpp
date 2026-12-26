@@ -814,6 +814,8 @@ void StoryScreen::draw_dialogue() {
         portrait = "story/enemy_boss";
     } else if (line.speaker == "ムート" || line.speaker == "兵士") {
         portrait = "story/enemy_cow";
+    } else if (line.speaker == "黒い影") {
+        portrait = "story/enemy_shadow";
     }
     // Don-chan always stands on the left; the speaker faces him from
     // the right.
@@ -823,13 +825,9 @@ void StoryScreen::draw_dialogue() {
               : win_dialogue ? AnimIndex::DON_RESULT_CLEAR_LOOP
               : line.speaker == "黒い影" ? AnimIndex::DON_MISS_NORMAL
                                           : AnimIndex::DON_NORM_LOOP);
-    if (line.speaker != "player" && line.speaker != "黒い影" && line.speaker != "ナレーション") {
+    if (line.speaker != "player" && line.speaker != "ナレーション") {
         draw_ground_shadow(1026, 478, 210);
         draw_image(portrait, 882, 148, 288, 360);
-    }
-    if (line.speaker == "黒い影") {
-        draw_panel(700, 180, 420, 360, Color(10, 10, 18, 235));
-        draw_story_text("？？？", 855, 320, 54, Color(160, 160, 190, 255));
     }
     draw_image("story/dialogue_frame", 90, 500, 1100, 190);
     draw_story_text(speaker_name(line.speaker), 140, 524, 30, Color(160, 90, 30, 255));
@@ -848,7 +846,9 @@ void StoryScreen::draw_battle_intro() {
     draw_ground_shadow(190, 478, 260);
     draw_hero(190, 492, 1.3f, AnimIndex::DON_SELECT_LOOP);
     draw_ground_shadow(1090, 478, 230);
-    draw_image(node->boss ? "story/enemy_boss" : "story/enemy_cow", 946, 148, 288, 360);
+    draw_image(node->enemy == "黒い影" ? "story/enemy_shadow"
+                   : node->boss ? "story/enemy_boss" : "story/enemy_cow",
+               946, 148, 288, 360);
     // Panel: song, difficulty and the condition that defeats this enemy
     // (set per battle in story.json "winCondition"; bosses differ).
     // Vita-style condition panel: song title, then the clear condition
@@ -1017,7 +1017,8 @@ BattleGameScreen::Setup StoryGameScreen::battle_setup() const {
     // orbs, and nothing is submitted.
     setup.skill_slots = {0, 1, 2};
     setup.moves = 3;
-    setup.story_enemy = global_data.story_battle.boss ? "enemy_boss" : "enemy_cow";
+    setup.story_enemy = global_data.story_battle.enemy == "黒い影" ? "enemy_shadow"
+                        : global_data.story_battle.boss ? "enemy_boss" : "enemy_cow";
     return setup;
 }
 
