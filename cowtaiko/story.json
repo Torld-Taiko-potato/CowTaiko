@@ -773,7 +773,7 @@
           "song": "cowtaiko/story-songs/Run! Dance! Run!/Run! Dance! Run!.tja",
           "winCondition": {
             "type": "good",
-            "minGood": 100
+            "minGood": 150
           },
           "lines": [
             {
