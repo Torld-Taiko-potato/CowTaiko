@@ -50,6 +50,10 @@ protected:
             spdlog::error("Lua error in {}: {}", context, err.what());
             return sol::nullopt;
         }
+        if (result.return_count() == 0 || result.get_type() == sol::type::lua_nil ||
+            result.get_type() == sol::type::none) {
+            return sol::nullopt; // Lua nil is a normal "no value" answer
+        }
         try {
             return result.template get<Ret>();
         } catch (const std::exception& e) {

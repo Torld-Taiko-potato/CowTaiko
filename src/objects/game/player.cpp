@@ -363,9 +363,10 @@ void Player::autoplay_manager(double ms_from_start, double current_ms, std::opti
             const double good = easy ? Timing::GOOD_EASY : Timing::GOOD;
             const double ok = easy ? Timing::OK_EASY : Timing::OK;
             const Judgments judgment = autoplay_judge(note);
-            return judgment == Judgments::GOOD ? note.hit_ms
+            const double mid = judgment == Judgments::GOOD ? note.hit_ms
                    : judgment == Judgments::OK ? note.hit_ms + (good + ok) / 2
                                                : note.hit_ms + (ok + bad_window) / 2;
+            return mid + Timing::FRAME_MS / 2;
         };
 
         while (!don_notes.empty() && ms_from_start >= don_notes.front().hit_ms) {

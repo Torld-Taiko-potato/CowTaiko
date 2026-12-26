@@ -60,9 +60,9 @@ namespace cowtaiko {
     // configured folder spellings the navigator walks).
     bool path_within(const fs::path& path, const fs::path& root);
 
-    // Nijiiro-style skins put the dan dojo on the entry mode list instead of a
-    // song-select box. True when that entry board should show (and song select
-    // hides its dojo box): Nijiiro skin, a mode that has dan folders (not ESE).
+    // Always false: with Green as the only skin the dan dojo is the
+    // song-select box, not an entry mode-list board. Kept so the entry
+    // box manager needs no CowTaiko special case.
     bool dan_entry_board(const Config& config);
 
     // Small "mode label [F6]" pill drawn over song select / dan select.

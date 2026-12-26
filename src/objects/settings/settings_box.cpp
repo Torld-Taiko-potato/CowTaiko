@@ -7,6 +7,7 @@
 
 #include "../../libs/audio/audio.h"
 #include "../../libs/file/filesystem.h"
+#include "../../libs/file/skin_catalog.h"
 #include "../../libs/gfx.h"
 #include "../../libs/input/input.h"
 #include "../../platform/platform.h"
@@ -80,12 +81,10 @@ std::unique_ptr<BaseOptionBox> SettingsBox::make_option_box(const rapidjson::Val
         return std::make_unique<AccountOptionBox>(name, desc, path);
     }
     if (type == "skin") {
-        // Skin choices come from what's actually installed, not the json
-        // template -- it can't know that ahead of time.
+        // CowTaiko is Green-only: YataiDONNijiiro may still be on disk but is
+        // not a selectable skin.
         values_map.clear();
-        for (const auto& skin : list_available_skins()) {
-            values_map[skin] = skin;
-        }
+        values_map[cowtaiko::kCowTaikoSkin] = cowtaiko::kCowTaikoSkin;
         return std::make_unique<StrOptionBox>(name, desc, path, values_map);
     }
     if (type == "audiodevice") {

@@ -85,24 +85,16 @@ bool DanBox::draw_dan_plate(Rect rect, float fade) {
     if (rect.width <= 0 || rect.height <= 0) {
         return false;
     }
-    // The plate area's shape depends on the skin (a tall board on Nijiiro, a
-    // wide banner on Green), so pick the specified image whose aspect is
-    // closest to it: danPlatePath for the board, danMiniPlatePath for the
-    // banner. Contain-fit keeps the artwork undistorted.
-    const float target = rect.width / rect.height;
+    // Green's plate area is a wide banner, so danMiniPlatePath art wins; the
+    // tall danPlatePath art is only a fallback. Contain-fit keeps the
+    // artwork undistorted.
     const Texture* best = nullptr;
     bool best_is_plate = false;
-    float best_score = 0.0f;
-    for (const auto* img : {&plate_image, &mini_plate_image, &title_plate_image}) {
-        if (!img->has_value()) {
-            continue;
-        }
-        const float aspect = static_cast<float>((*img)->width) / static_cast<float>((*img)->height);
-        const float score = std::abs(std::log(aspect / target));
-        if (!best || score < best_score) {
+    for (const auto* img : {&mini_plate_image, &title_plate_image, &plate_image}) {
+        if (img->has_value()) {
             best = &img->value();
             best_is_plate = img == &plate_image;
-            best_score = score;
+            break;
         }
     }
     if (!best) {

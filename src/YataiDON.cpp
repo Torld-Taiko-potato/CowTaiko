@@ -840,17 +840,14 @@ static int game_main(int argc, char* argv[]) {
     spdlog::info("Starting YataiDON");
     set_working_directory_to_executable();
     global_data.config = new Config(get_config());
-    // CowTaiko: with PyTaikoGreen/YataiDONNijiiro already installed there is nothing to pick on
-    // the first-run screen, so fall back to PyTaikoGreen and skip onboarding entirely. The
-    // screen still appears when no usable skin is installed (it downloads the two skins).
-    if (!cowtaiko_skin_installed(global_data.config->paths.skin.string()) &&
-        cowtaiko_skin_installed("PyTaikoGreen")) {
-        global_data.config->paths.skin = "PyTaikoGreen";
-    }
-    const bool has_usable_skin = cowtaiko_skin_installed(global_data.config->paths.skin.string());
-    // CowTaiko: existence check only. Missing required skins are downloaded below (or via
-    // onboarding when no usable skin is installed); installed skins are never update-checked
-    // at startup unless skin_updater is opted into in config.toml.
+    // CowTaiko: PyTaikoGreen is the only skin, so pin the config to it and skip
+    // the first-run screen whenever it is installed. The screen still appears
+    // when Green is missing (it downloads it).
+    global_data.config->paths.skin = cowtaiko::kCowTaikoSkin;
+    const bool has_usable_skin = cowtaiko_skin_installed(cowtaiko::kCowTaikoSkin);
+    // CowTaiko: existence check only. A missing Green skin is downloaded below
+    // (or via onboarding when it is missing); installed skins are never
+    // update-checked at startup unless skin_updater is opted into in config.toml.
     std::vector<Updater::Request> missing_skins;
     for (const auto& skin : cowtaiko::kRequiredSkins) {
         if (!cowtaiko_skin_installed(skin.name)) {

@@ -15,6 +15,17 @@
 #include "parsers/tja.h"
 
 namespace Timing {
+    // Judgement runs on an internal 60 fps clock like the arcade: every
+    // judgement time (input hits in check_note, miss/branch evaluation in
+    // begin_frame/end_frame) is quantized down to a 1000/60 ms grid counted
+    // from the song start, so a hit is judged at the frame it lands in.
+    // Rendering and audio keep their own timing; the AC judgement windows
+    // below are unchanged.
+    constexpr double FRAME_MS = 1000.0 / 60.0;
+    inline double quantize_ms(double ms_from_start) {
+        return std::floor(ms_from_start / FRAME_MS) * FRAME_MS;
+    }
+
     constexpr float GOOD = 25.0250015258789f;
     constexpr float OK = 75.0750045776367f;
     constexpr float BAD = 108.441665649414f;

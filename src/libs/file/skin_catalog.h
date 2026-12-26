@@ -4,18 +4,18 @@
 
 namespace cowtaiko {
 
-// CowTaiko ships with just these two skins: PyTaikoGreen (the base) and YataiDONNijiiro
-// (which inherits from it). Startup checks that both are installed and downloads any
-// that are missing; installed skins are not update-checked unless opted in via config.
+// CowTaiko's only skin is PyTaikoGreen. YataiDONNijiiro files may still be on
+// disk but are never offered as a choice and are not downloaded. Installed
+// skins are not update-checked unless opted in via config.
+inline constexpr const char* kCowTaikoSkin = "PyTaikoGreen";
 struct RequiredSkin {
     const char* name;
     const char* url;
     const char* parent; // "" for none
 };
 
-inline constexpr std::array<RequiredSkin, 2> kRequiredSkins{{
+inline constexpr std::array<RequiredSkin, 1> kRequiredSkins{{
     {"PyTaikoGreen", "https://ese.tjadataba.se/Yonokid/PyTaikoGreen", ""},
-    {"YataiDONNijiiro", "https://ese.tjadataba.se/Yonokid/YataiDONNijiiro", "PyTaikoGreen"},
 }};
 
 } // namespace cowtaiko

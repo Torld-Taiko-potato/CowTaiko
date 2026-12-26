@@ -8,7 +8,9 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <spdlog/spdlog.h>
 #include <string>
+#include <type_traits>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -250,14 +252,37 @@ public:
     BaseAnimation* get_animation(int id, bool is_copy = false);
     BaseAnimation* get_animation(int id, const std::string& screen_name);
 
+    // Inert stand-in for an animation the skin does not define: finished at
+    // once, attribute at its rest value (fade/resize 1, move 0).
+    template<class T>
+    T* dummy_animation() {
+        std::unique_ptr<T> anim;
+        if constexpr (std::is_same_v<T, FadeAnimation>) {
+            anim = std::make_unique<T>(0.0, 1.0, false, false, 1.0);
+        } else if constexpr (std::is_same_v<T, TextureResizeAnimation>) {
+            anim = std::make_unique<T>(0.0, 1.0, false, false, 1.0);
+        } else if constexpr (std::is_same_v<T, TextureChangeAnimation>) {
+            anim = std::make_unique<T>(0.0, std::vector<std::tuple<double, double, int>>{{0.0, 0.0, 0}});
+        } else {
+            anim = std::make_unique<T>(0.0);
+        }
+        anim->is_finished = true;
+        T* ptr = anim.get();
+        copied_animations.push_back(std::move(anim));
+        return ptr;
+    }
+
     template<class T>
     T* require_animation(int id, bool is_copy = false) {
-        auto* animation = dynamic_cast<T*>(get_animation(id, is_copy));
-        if (!animation) {
-            throw std::runtime_error(
-                std::format("Animation {} in screen {} has an unexpected type", id, animations_screen));
+        if (has_animation(id)) {
+            if (auto* animation = dynamic_cast<T*>(get_animation(id, is_copy))) {
+                return animation;
+            }
+            spdlog::warn("Animation {} in screen {} has an unexpected type; using a dummy", id, animations_screen);
+        } else {
+            spdlog::warn("Animation {} missing in screen {}; using a dummy", id, animations_screen);
         }
-        return animation;
+        return dummy_animation<T>();
     }
 
     void read_tex_obj_data(const Value& tex_mapping, TextureObject* tex_obj, float scale = 1.0f);

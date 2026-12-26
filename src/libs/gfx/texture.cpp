@@ -255,7 +255,8 @@ void TextureWrapper::unload_textures() {
 BaseAnimation* TextureWrapper::get_animation(const int id, bool is_copy) {
     auto screen_it = animations.find(animations_screen);
     if (screen_it == animations.end() || !screen_it->second.contains(id)) {
-        throw std::runtime_error("Unable to find animation: " + std::to_string(id));
+        spdlog::warn("Unable to find animation: {} in screen {}; using a dummy", id, animations_screen);
+        return dummy_animation<FadeAnimation>();
     }
 
     auto& anim = screen_it->second[id];
@@ -284,12 +285,14 @@ BaseAnimation* TextureWrapper::get_animation(const int id, const std::string& sc
 
     auto screen_it = animations.find(screen_name);
     if (screen_it == animations.end()) {
-        throw std::runtime_error("No animations available for screen: " + screen_name);
+        spdlog::warn("No animations available for screen: {}; using a dummy", screen_name);
+        return dummy_animation<FadeAnimation>();
     }
     auto& anim_map = screen_it->second;
     auto it = anim_map.find(id);
     if (it == anim_map.end()) {
-        throw std::runtime_error("Unable to find animation " + std::to_string(id) + " in screen: " + screen_name);
+        spdlog::warn("Unable to find animation {} in screen: {}; using a dummy", id, screen_name);
+        return dummy_animation<FadeAnimation>();
     }
 
     auto new_anim = it->second->copy();

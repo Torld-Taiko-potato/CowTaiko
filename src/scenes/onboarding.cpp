@@ -13,16 +13,20 @@
 namespace {
     constexpr const auto& kSkins = cowtaiko::kRequiredSkins;
     constexpr int kSkinCount = static_cast<int>(std::size(kSkins));
+    // CowTaiko: Green is the only selectable skin.
+    constexpr int kVisibleSkin = 0; // index of PyTaikoGreen in kRequiredSkins
+    constexpr int kSkinRows = 1;
+    static_assert(std::string_view(kSkins[kVisibleSkin].name) == cowtaiko::kCowTaikoSkin);
 
     constexpr const char* kSongManifest = "https://yataidon-hiroba.tjadataba.se/song_manifest";
 
-    // Row positions, centered for however many skins are on offer (the original six filled
-    // 165..600; CowTaiko's two would leave a gap above Language otherwise).
+    // Row positions, centered for the single skin row on offer (the original six
+    // filled 165..600; one row would leave a gap above Language otherwise).
     constexpr float skin_top_y() {
-        return 165.0f + static_cast<float>(6 - kSkinCount) * 21.0f;
+        return 165.0f + static_cast<float>(6 - kSkinRows) * 21.0f;
     }
     constexpr float language_y() {
-        return skin_top_y() + static_cast<float>(kSkinCount) * 42.0f + 3.0f;
+        return skin_top_y() + static_cast<float>(kSkinRows) * 42.0f + 3.0f;
     }
     constexpr float online_y() {
         return language_y() + 45.0f;
@@ -85,7 +89,7 @@ namespace {
 } // namespace
 
 int OnboardingScreen::skin_count() const {
-    return kSkinCount;
+    return kSkinRows;
 }
 
 int OnboardingScreen::required_by(int skin) const {
@@ -104,8 +108,8 @@ void OnboardingScreen::on_screen_start() {
     for (int i = 0; i < kSkinCount; i++) {
         installed[i] = fs::exists(fs::path("Skins") / kSkins[i].name / "Graphics");
     }
-    // CowTaiko: both skins are required, so preselect them; Continue then downloads
-    // whichever are missing. The configured skin stays the active one (see apply()).
+    // CowTaiko: Green is required, so preselect it; Continue then downloads
+    // it if missing (see apply()).
     selected.assign(kSkinCount, true);
     online = global_data.config->network.online_play;
     online_songs = has_song_manifest(*global_data.config);
@@ -120,6 +124,10 @@ void OnboardingScreen::on_screen_start() {
 
 void OnboardingScreen::toggle_skin(int skin) {
     error.clear();
+    if (skin == kVisibleSkin) {
+        selected[skin] = true; // the only skin: always on
+        return;
+    }
     if (selected[skin]) {
         const int child = required_by(skin);
         if (child >= 0) {
@@ -212,9 +220,9 @@ bool OnboardingScreen::apply() {
 void OnboardingScreen::handle_tap(Vec2 tap) {
     const float y = touch_to_world(tap).y * 720.0f / tex.screen_height; // draw()'s coordinates
 
-    if (y >= skin_top_y() && y < skin_top_y() + kSkinCount * 42) {
-        row = static_cast<int>((y - skin_top_y()) / 42);
-        toggle_skin(row);
+    if (y >= skin_top_y() && y < skin_top_y() + kSkinRows * 42) {
+        row = 0;
+        toggle_skin(kVisibleSkin);
     } else if (y >= language_y() - 5 && y < online_y() - 5) {
         row = language_row();
         toggle_row(row);
@@ -231,8 +239,8 @@ void OnboardingScreen::handle_tap(Vec2 tap) {
 }
 
 void OnboardingScreen::toggle_row(int r) {
-    if (r < kSkinCount) {
-        toggle_skin(r);
+    if (r < kSkinRows) {
+        toggle_skin(kVisibleSkin);
     } else if (r == language_row()) {
         cycle_language();
     } else if (r == online_row()) {
@@ -359,18 +367,14 @@ void OnboardingScreen::draw() {
         return;
     }
 
-    draw_line("Pick your skins", 125 * s, static_cast<int>(26 * s), Color::GRAY);
-    for (int i = 0; i < kSkinCount; i++) {
-        std::string line = std::string(selected[i] ? "[x] " : "[ ] ") + kSkins[i].name;
-        if (installed[i]) {
+    draw_line("Skin", 125 * s, static_cast<int>(26 * s), Color::GRAY);
+    {
+        std::string line = std::string("[x] ") + kSkins[kVisibleSkin].name;
+        if (installed[kVisibleSkin]) {
             line += "  (installed)";
         }
-        const int child = selected[i] ? required_by(i) : -1;
-        if (child >= 0) {
-            line += "  (needed by " + std::string(kSkins[child].name) + ")";
-        }
-        Color c = i == row ? Color::YELLOW : (selected[i] ? Color::WHITE : Color::LIGHTGRAY);
-        draw_line(line, (skin_top_y() + i * 42) * s, static_cast<int>(28 * s), c);
+        Color c = row == 0 ? Color::YELLOW : Color::WHITE;
+        draw_line(line, skin_top_y() * s, static_cast<int>(28 * s), c);
     }
     const auto* lang = std::ranges::find(kLanguages, language, &LanguageEntry::code);
     draw_line(std::string("Language: ") + (lang != std::end(kLanguages) ? lang->label : language.c_str()),
@@ -387,7 +391,7 @@ void OnboardingScreen::draw() {
     if (!error.empty()) {
         draw_line(error, (continue_y() + 52) * s, static_cast<int>(22 * s), Color::RED);
     }
-    const char* hint = global_data.config->general.touch_input ? "Tap a skin to select it, then tap Continue"
+    const char* hint = global_data.config->general.touch_input ? "Tap Continue"
                        : global_data.config->keys.gamepad_menu_layout
                            ? "D-pad: move    Confirm: toggle / continue"
                            : "Don: next / continue    Ka: toggle    Up/Down: move";

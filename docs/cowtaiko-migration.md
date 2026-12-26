@@ -198,3 +198,23 @@ YataiDONに既にあるものは、設定・スキンでCowTaiko寄りにする:
   player-data.json was created. Entry screen Lua errors
   (Entry:wait_chara_pos) appeared during the launch test; entry code was
   not touched by this change.
+
+## Green-only skin (2026-12-26)
+
+- CowTaiko's only skin is PyTaikoGreen (`kCowTaikoSkin` in
+  `src/libs/file/skin_catalog.h`). YataiDONNijiiro is no longer offered
+  in onboarding or settings and is not downloaded; startup pins
+  `paths.skin` to PyTaikoGreen. Nijiiro skin files are not deleted.
+- The dan dojo entry is the song-select dojo box (ESE has no dan paths,
+  so no box there); the entry mode list never shows a dan board. Dan
+  plate drawing prefers danMiniPlatePath art for Green's wide banner,
+  with the tall plate only as fallback.
+
+## Judgement at internal 60 fps (2026-12-26)
+
+- Judgement times are quantized down to a 1000/60 ms grid counted from
+  the song start (`Timing::quantize_ms` in `src/libs/judge.h`, applied
+  in `JudgeCore::check_note` / `begin_frame` / `end_frame`). Rendering
+  and audio timing are unchanged, and the AC judgement windows
+  (good 25.025 / ok 75.075 / bad 108.442, easy 41.708 / 108.442 /
+  125.125) are unchanged.

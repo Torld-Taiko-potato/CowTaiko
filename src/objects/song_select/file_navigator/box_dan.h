@@ -35,7 +35,7 @@ public:
     bool has_dan_plate() const {
         return plate_image.has_value() || mini_plate_image.has_value() || title_plate_image.has_value();
     }
-    // Draws the plate image whose aspect best fits `rect`, contain-fitted and
+    // Draws the dan mini/title plate image (tall plate as fallback), contain-fitted and
     // centred. Returns false when the course has no plate image.
     bool draw_dan_plate(Rect rect, float fade);
 

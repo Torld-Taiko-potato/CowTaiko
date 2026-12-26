@@ -187,9 +187,10 @@ namespace cowtaiko {
                                    [&](const fs::path& root) { return within(path, root); });
     }
 
-    bool dan_entry_board(const Config& config) {
-        return config.paths.skin.string().find("Nijiiro") != std::string::npos && current_mode(config) != CowTaikoMode::Ese &&
-               !active_dan_paths(config).empty();
+    bool dan_entry_board(const Config& /*config*/) {
+        // Green is the only skin: the dojo is the song-select box, never an
+        // entry mode-list board.
+        return false;
     }
 
     void draw_mode_overlay(const Config& config) {

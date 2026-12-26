@@ -293,11 +293,13 @@ void JudgeCore::load_chart(const NoteList& notes, std::deque<NoteList> branch_m_
 }
 
 void JudgeCore::begin_frame(double ms_from_start) {
+    ms_from_start = Timing::quantize_ms(ms_from_start);
     play_note_manager(ms_from_start);
     handle_judge_timeline(ms_from_start);
 }
 
 void JudgeCore::end_frame(double ms_from_start) {
+    ms_from_start = Timing::quantize_ms(ms_from_start);
     if (is_branch) {
         evaluate_branch(ms_from_start);
     }
@@ -619,6 +621,7 @@ void JudgeCore::check_kusudama(double current_ms, DrumType drum_type, const Note
 }
 
 void JudgeCore::check_note(double ms_from_start, DrumType drum_type, double current_ms) {
+    ms_from_start = Timing::quantize_ms(ms_from_start);
     if (don_notes.empty() && kat_notes.empty() && other_notes.empty()) {
         return;
     }

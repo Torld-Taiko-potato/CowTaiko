@@ -64,13 +64,24 @@ ModifierSelector::ModifierSelector(PlayerNum player_num, PlayerData* player) : p
         mod_names.emplace_back("neiro");
     }
 
-    blue_arrow_fade = tex.require_animation<FadeAnimation>(29, true);
-    blue_arrow_move = tex.require_animation<MoveAnimation>(30, true);
-    move = tex.require_animation<MoveAnimation>(28, true);
+    // These ids are defined by song_select; a screen without them (Green
+    // dan_select) borrows song_select's copies instead of crashing.
+    auto anim = []<class T>(int id) -> T* {
+        if (tex.has_animation(id)) {
+            return tex.require_animation<T>(id, true);
+        }
+        if (auto* borrowed = dynamic_cast<T*>(tex.get_animation(id, "song_select"))) {
+            return borrowed;
+        }
+        return tex.dummy_animation<T>();
+    };
+    blue_arrow_fade = anim.template operator()<FadeAnimation>(29);
+    blue_arrow_move = anim.template operator()<MoveAnimation>(30);
+    move = anim.template operator()<MoveAnimation>(28);
     move_out = tex.has_animation(43) ? dynamic_cast<MoveAnimation*>(tex.get_animation(43, true)) : nullptr;
     move->start();
-    move_sideways = tex.require_animation<MoveAnimation>(31, true);
-    fade_sideways = tex.require_animation<FadeAnimation>(32, true);
+    move_sideways = anim.template operator()<MoveAnimation>(31);
+    fade_sideways = anim.template operator()<FadeAnimation>(32);
 
     audio.play_player_sound("voice_options_" + std::to_string(static_cast<int>(player_num)) + "p", player_num,
                             VolumePreset::VOICE);
