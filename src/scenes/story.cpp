@@ -6,6 +6,7 @@
 #include "../libs/cowtaiko_mode.h"
 #include "../libs/cowtaiko_unlock.h"
 #include "../libs/file/scores.h"
+#include "../libs/file/filesystem.h"
 #include "../libs/input/input.h"
 
 namespace story_data = cowtaiko::story;
@@ -71,6 +72,14 @@ namespace {
                                         Color(255, 255, 255, 220));
     }
 
+    // Soft ground shadow so characters read as standing on the ground
+    // instead of floating over the background.
+    void draw_ground_shadow(float cx, float ground_y, float w) {
+        const float s = scale();
+        draw_rectangle_rounded(Rect{(cx - w / 2.0f) * s, (ground_y - 9.0f) * s, w * s, 18.0f * s}, 1.0f, 8,
+                               Color(20, 60, 20, 110));
+    }
+
     struct ShopItem {
         const char* name;
         const char* desc;
@@ -133,6 +142,15 @@ void StoryScreen::on_screen_start() {
     if (global_data.story_battle.pending_result) {
         apply_battle_result();
     }
+    audio.load_sound(resolve_skin_path("Sounds/campaign/kinotake_bgm.ogg"), "story_bgm_map");
+    audio.load_sound(resolve_skin_path("Sounds/entry/name_select_bgm.ogg"), "story_bgm_dialogue");
+    audio.load_sound(resolve_skin_path("Sounds/reward_shop/shop_bgm.ogg"), "story_bgm_shop");
+    audio.load_sound(resolve_skin_path("Sounds/dan_result/bgm.ogg"), "story_bgm_badend");
+    audio.load_sound(resolve_skin_path("Sounds/result/bgm.ogg"), "story_bgm_cleared");
+    current_bgm.clear();
+    update_bgm();
+    fade_phase = FadePhase::In;
+    fade_start_ms = get_current_ms();
 }
 
 void StoryScreen::advance_to(int next_id) {
@@ -145,6 +163,82 @@ void StoryScreen::advance_to(int next_id) {
         state = State::Map;
     }
     story_data::store_save();
+}
+
+void StoryScreen::request_transition(Pending action, int next_id) {
+    if (fade_phase != FadePhase::None) {
+        return;
+    }
+    pending = action;
+    pending_next = next_id;
+    fade_phase = FadePhase::Out;
+    fade_start_ms = get_current_ms();
+}
+
+std::optional<Screens> StoryScreen::run_pending() {
+    const Pending action = pending;
+    pending = Pending::None;
+    switch (action) {
+    case Pending::EnterNode:
+        enter_node();
+        break;
+    case Pending::Advance:
+        advance_to(pending_next);
+        break;
+    case Pending::Battle: {
+        const story_data::Node* node = current_node();
+        if (node) {
+            stop_bgm();
+            return start_battle(*node);
+        }
+        break;
+    }
+    case Pending::ToMap:
+        state = State::Map;
+        break;
+    case Pending::ToCleared:
+        state = State::Cleared;
+        break;
+    case Pending::ExitEntry:
+        stop_bgm();
+        return on_screen_end(Screens::ENTRY);
+    case Pending::None:
+        break;
+    }
+    update_bgm();
+    return std::nullopt;
+}
+
+// Per-scene BGM from the skin's existing tracks (temporary reuse, replace
+// before publishing like the other story assets). Battle uses its own
+// song, so story BGM stops before the battle screen starts.
+void StoryScreen::update_bgm() {
+    std::string want;
+    switch (state) {
+    case State::Map:
+    case State::Branch: want = "story_bgm_map"; break;
+    case State::Dialogue: want = "story_bgm_dialogue"; break;
+    case State::Shop: want = "story_bgm_shop"; break;
+    case State::BadEnd: want = "story_bgm_badend"; break;
+    case State::Cleared: want = "story_bgm_cleared"; break;
+    }
+    if (want == current_bgm) {
+        return;
+    }
+    if (!current_bgm.empty()) {
+        audio.stop_sound(current_bgm);
+    }
+    current_bgm = want;
+    if (!want.empty() && audio.has_sound(want)) {
+        audio.play_sound(want, VolumePreset::MUSIC);
+    }
+}
+
+void StoryScreen::stop_bgm() {
+    if (!current_bgm.empty()) {
+        audio.stop_sound(current_bgm);
+        current_bgm.clear();
+    }
 }
 
 void StoryScreen::apply_battle_result() {
@@ -257,6 +351,21 @@ std::optional<Screens> StoryScreen::update() {
     if (hero) {
         hero->update(get_current_ms());
     }
+    if (fade_phase != FadePhase::None) {
+        constexpr double FADE_MS = 250.0;
+        if (get_current_ms() - fade_start_ms >= FADE_MS) {
+            if (fade_phase == FadePhase::Out) {
+                fade_phase = FadePhase::In;
+                fade_start_ms = get_current_ms();
+                if (auto result = run_pending()) {
+                    return result;
+                }
+            } else {
+                fade_phase = FadePhase::None;
+            }
+        }
+        return std::nullopt;
+    }
     const story_data::Node* node = current_node();
     const bool confirm = menu_confirm_pressed();
     const bool left = menu_left_pressed();
@@ -266,14 +375,14 @@ std::optional<Screens> StoryScreen::update() {
     switch (state) {
     case State::Map:
         if (back) {
-            return on_screen_end(Screens::ENTRY);
+            request_transition(Pending::ExitEntry);
         }
         if (confirm && node) {
             audio.play_sound("don", VolumePreset::HITSOUND);
             if (story_data::save().chapter_cleared && node->type == story_data::NodeType::Goal) {
-                state = State::Cleared;
+                request_transition(Pending::ToCleared);
             } else {
-                enter_node();
+                request_transition(Pending::EnterNode);
             }
         }
         break;
@@ -290,18 +399,18 @@ std::optional<Screens> StoryScreen::update() {
             if (line_index >= lines.size()) {
                 if (win_dialogue) {
                     message = message.substr(4);
-                    advance_to(node->next);
+                    request_transition(Pending::Advance, node->next);
                     if (state == State::Map) {
                         // keep the victory message visible on the map
                     }
                 } else if (node->type == story_data::NodeType::Battle) {
-                    return start_battle(*node);
+                    request_transition(Pending::Battle);
                 } else if (node->type == story_data::NodeType::Goal) {
                     story_data::save().chapter_cleared = true;
                     story_data::store_save();
-                    state = State::Cleared;
+                    request_transition(Pending::ToCleared);
                 } else {
-                    advance_to(node->next);
+                    request_transition(Pending::Advance, node->next);
                 }
             }
         }
@@ -317,7 +426,7 @@ std::optional<Screens> StoryScreen::update() {
         } else if (confirm && node) {
             audio.play_sound("don", VolumePreset::HITSOUND);
             if (shop_index >= SHOP_COUNT) {
-                advance_to(node->next);
+                request_transition(Pending::Advance, node->next);
             } else {
                 const ShopItem& item = SHOP_ITEMS[shop_index];
                 if (cowtaiko::cow_coins() < item.price) {
@@ -337,7 +446,7 @@ std::optional<Screens> StoryScreen::update() {
                 }
             }
         } else if (back) {
-            state = State::Map;
+            request_transition(Pending::ToMap);
         }
         break;
     case State::Branch:
@@ -346,7 +455,7 @@ std::optional<Screens> StoryScreen::update() {
             audio.play_sound("kat", VolumePreset::HITSOUND);
         } else if (confirm && node) {
             audio.play_sound("don", VolumePreset::HITSOUND);
-            advance_to(choice == 0 ? node->next_a : node->next_b);
+            request_transition(Pending::Advance, choice == 0 ? node->next_a : node->next_b);
         }
         break;
     case State::BadEnd:
@@ -355,13 +464,13 @@ std::optional<Screens> StoryScreen::update() {
             ++line_index;
             if (line_index >= 12) {
                 message = "バッドエンドその1 回収！";
-                state = State::Map;
+                request_transition(Pending::ToMap);
             }
         }
         break;
     case State::Cleared:
         if (confirm || back) {
-            return on_screen_end(Screens::ENTRY);
+            request_transition(Pending::ExitEntry);
         }
         break;
     }
@@ -422,8 +531,10 @@ void StoryScreen::draw_map() {
         const float size = current ? 96.0f : 64.0f;
         draw_image(icon, x + (72 - size) / 2, y + (72 - size) / 2, size, size);
         if (current) {
+            draw_ground_shadow(x + 12, y + 24, 110);
+            draw_ground_shadow(x + 118, y + 24, 120);
             draw_image("story/calf", x - 48, y - 128, 120, 150);
-            draw_hero(x + 118, y - 34, 0.55f, AnimIndex::DON_NORMAL);
+            draw_hero(x + 118, y - 16, 0.55f, AnimIndex::DON_NORMAL);
             const float panel_x = std::clamp(x - 130.0f, 16.0f, 920.0f);
             draw_panel(panel_x, y + 78, 340, 46, Color(0, 0, 0, 170));
             draw_story_text(node.title, panel_x + 18, y + 86, 24, Color::WHITE);
@@ -440,7 +551,9 @@ void StoryScreen::draw_map() {
 
 void StoryScreen::draw_dialogue() {
     const story_data::Node* node = current_node();
-    draw_image("story/map_bg", 0, 0, 1280, 720);
+    // Dialogue-only background with a clear flat ground line (the map
+    // background made characters look like they were floating).
+    draw_image("story/dialogue_bg", 0, 0, 1280, 720);
     if (!node) {
         return;
     }
@@ -463,12 +576,15 @@ void StoryScreen::draw_dialogue() {
         portrait = "story/enemy_cow";
     }
     if (line.speaker == "player") {
-        draw_hero(260, 360, 0.95f, AnimIndex::DON_NORMAL);
+        draw_ground_shadow(260, 478, 240);
+        draw_hero(260, 492, 0.95f, AnimIndex::DON_NORMAL);
     } else {
         if (line.speaker != "黒い影" && line.speaker != "ナレーション") {
-            draw_image(portrait, 80, 140, 360, 450);
+            draw_ground_shadow(260, 478, 260);
+            draw_image(portrait, 80, 58, 360, 450);
         }
-        draw_hero(1080, 380, 0.9f,
+        draw_ground_shadow(1080, 478, 230);
+        draw_hero(1080, 492, 0.9f,
                   win_dialogue ? AnimIndex::DON_RESULT_CLEAR_LOOP
                   : line.speaker == "黒い影" ? AnimIndex::DON_MISS_NORMAL
                                               : AnimIndex::DON_NORM_LOOP);
@@ -569,6 +685,13 @@ void StoryScreen::draw() {
     case State::Branch: draw_branch(); break;
     case State::BadEnd: draw_bad_end(); break;
     case State::Cleared: draw_cleared(); break;
+    }
+    if (fade_phase != FadePhase::None) {
+        constexpr double FADE_MS = 250.0;
+        const double t = std::clamp((get_current_ms() - fade_start_ms) / FADE_MS, 0.0, 1.0);
+        const double alpha = fade_phase == FadePhase::Out ? t : 1.0 - t;
+        draw_rectangle(Rect{0, 0, static_cast<float>(tex.screen_width), static_cast<float>(tex.screen_height)},
+                       Color(0, 0, 0, static_cast<unsigned char>(alpha * 255.0)));
     }
 }
 

@@ -23,6 +23,20 @@ private:
     };
 
     State state = State::Map;
+
+    // Scene transitions fade out to black, swap the scene at the darkest
+    // point, then fade back in (user request).
+    enum class FadePhase { None, Out, In };
+    enum class Pending { None, EnterNode, Advance, Battle, ToMap, ToCleared, ExitEntry };
+    FadePhase fade_phase = FadePhase::None;
+    Pending pending = Pending::None;
+    int pending_next = -1;
+    double fade_start_ms = 0;
+    std::string current_bgm;
+    void request_transition(Pending action, int next_id = -1);
+    std::optional<Screens> run_pending();
+    void update_bgm();
+    void stop_bgm();
     size_t line_index = 0;
     int choice = 0;
     int shop_index = 0;
