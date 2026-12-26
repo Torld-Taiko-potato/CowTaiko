@@ -502,10 +502,10 @@
           "next": 11,
           "enemy": "静寂兵士シーン",
           "enemyHp": 220,
-          "difficulty": 3,
+          "difficulty": 2,
           "exp": 70,
           "coins": 50,
-          "song": "cowtaiko/story-songs/White Rose Insanity/White Rose Insanity.tja",
+          "song": "cowtaiko/story-songs/Colorful/Colorful.tja",
           "winCondition": {
             "type": "hp"
           },
