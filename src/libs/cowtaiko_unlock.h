@@ -93,6 +93,14 @@ namespace cowtaiko {
     bool unlock_save_player_data();
 
     const PlayerUnlockData& unlock_player_data();
+    // Tamper detection (cowtaiko_save_guard.h): true once a player-data
+    // file with a bad "_checksum" was quarantined this session (sticky).
+    // The edited values are not applied; tampered_player_data_snapshot()
+    // keeps them readable for reference / final-boss staging, and
+    // save_guard::tamper_record_for("player-data") has the raw JSON and
+    // the .tampered quarantine path. nullptr when nothing was detected.
+    bool player_data_tamper_detected();
+    const PlayerUnlockData* tampered_player_data_snapshot();
     int cow_coins();
     // Adds (or spends, when negative) Cow coins and saves. Returns balance.
     int add_cow_coins(int delta);

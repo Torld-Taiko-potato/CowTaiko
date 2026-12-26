@@ -1,11 +1,16 @@
 // Standalone checks for the CowTaiko unlock / coin / title logic.
+// -DNDEBUG is required: Debug builds disable save tamper detection.
 // Build (MSYS2 MINGW64, from the repo root):
-//   c++ -std=c++23 -I .cmake-deps/rapidjson-src/include
+//   c++ -std=c++23 -DNDEBUG -I .cmake-deps/rapidjson-src/include
+//       -I .cmake-deps/miniz-src -I .cmake-deps/miniz-build
 //       tools/cowtaiko_unlock_test.cpp src/libs/cowtaiko_unlock.cpp
+//       src/libs/cowtaiko_save_guard.cpp src/libs/cowpack.cpp
+//       .cmake-deps/miniz-build/libminizd.a
 //       -o /tmp/cowtaiko_unlock_test
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -107,6 +112,58 @@ int main() {
     check(is_unlocked(keys("locked-clear.tja"), today), "clear record survives save/load");
     check(is_unlocked(keys("locked-dan.tja"), today), "dan record survives save/load");
     check(current_title_name() == "五段合格", "current title survives save/load");
+
+    // save checksum: signed on save, legacy accepted, tamper quarantined
+    const fs::path player_json = dir / "player-data.json";
+    auto read_all = [](const fs::path& path) {
+        std::ifstream in(path, std::ios::binary);
+        std::ostringstream ss;
+        ss << in.rdbuf();
+        return ss.str();
+    };
+    check(read_all(player_json).find("\"_checksum\"") != std::string::npos,
+          "saved player data carries a checksum");
+    check(!player_data_tamper_detected(), "no tamper flagged for a valid save");
+
+    // legacy save (no checksum) is accepted and migrated on next save
+    {
+        std::ofstream out(player_json, std::ios::binary | std::ios::trunc);
+        out << "{\"version\":1,\"cowCoins\":777}";
+    }
+    unlock_load_player_data();
+    check(cow_coins() == 777, "legacy save without checksum is accepted");
+    check(!player_data_tamper_detected(), "legacy save is not flagged as tampered");
+    check(unlock_save_player_data(), "legacy save re-saves");
+    check(read_all(player_json).find("\"_checksum\"") != std::string::npos,
+          "migrated save gains a checksum");
+    unlock_load_player_data();
+    check(cow_coins() == 777, "migrated save verifies and loads");
+
+    // hand-editing a signed save: values rejected, file quarantined,
+    // edited values kept only as a snapshot
+    {
+        std::string text = read_all(player_json);
+        const size_t pos = text.find("777");
+        check(pos != std::string::npos, "coin value present before tampering");
+        text.replace(pos, 3, "999999");
+        std::ofstream out(player_json, std::ios::binary | std::ios::trunc);
+        out << text;
+    }
+    unlock_load_player_data();
+    check(cow_coins() == 0, "tampered coin value is not applied");
+    check(player_data_tamper_detected(), "tamper is flagged");
+    const PlayerUnlockData* snapshot = tampered_player_data_snapshot();
+    check(snapshot != nullptr && snapshot->cow_coins == 999999,
+          "tampered values kept as snapshot for staging");
+    check(!fs::exists(player_json), "tampered file moved out of the save path");
+    check(fs::exists(fs::path(player_json.string() + ".tampered")),
+          "tampered file quarantined as .tampered");
+
+    // play continues from fresh data; the flag stays set for the session
+    add_cow_coins(5);
+    unlock_load_player_data();
+    check(cow_coins() == 5, "fresh signed save after quarantine loads");
+    check(player_data_tamper_detected(), "tamper flag is sticky for the session");
 
     std::printf(failures == 0 ? "ALL PASS\n" : "%d FAILURES\n", failures);
     return failures == 0 ? 0 : 1;

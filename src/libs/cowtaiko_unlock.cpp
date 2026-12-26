@@ -1,4 +1,5 @@
 #include "cowpack.h"
+#include "cowtaiko_save_guard.h"
 #include "cowtaiko_unlock.h"
 
 #include <algorithm>
@@ -18,6 +19,9 @@ namespace cowtaiko {
         std::vector<ChartUnlockDef> g_chart_defs;
         std::vector<TitleDef> g_title_defs;
         PlayerUnlockData g_player;
+        // Parsed values from a tampered player-data.json, kept for
+        // reference only (final-boss staging); never applied. Sticky.
+        std::optional<PlayerUnlockData> g_tampered_player;
         fs::path g_player_data_path = fs::path("cowtaiko-local") / "player-data.json";
         bool g_initialized = false;
         std::optional<GrantInfo> g_last_grant;
@@ -242,10 +246,73 @@ namespace cowtaiko {
                  std::to_string(g_title_defs.size()) + " title definitions");
     }
 
+    namespace {
+
+        // Field extraction shared by unlock_load_player_data and the
+        // tamper snapshot. Raw values as written.
+        void parse_player_fields(const rapidjson::Document& doc, PlayerUnlockData& out) {
+            out = PlayerUnlockData{};
+            out.cow_coins = std::max(0, json_int(doc, "cowCoins", 0));
+            auto read_strings = [&](const char* key, std::vector<std::string>& values) {
+                auto it = doc.FindMember(key);
+                if (it != doc.MemberEnd() && it->value.IsArray()) {
+                    for (const auto& v : it->value.GetArray()) {
+                        if (v.IsString()) {
+                            values.emplace_back(v.GetString());
+                        }
+                    }
+                }
+            };
+            auto read_records = [&](const char* key, std::map<std::string, int>& values) {
+                auto it = doc.FindMember(key);
+                if (it != doc.MemberEnd() && it->value.IsObject()) {
+                    for (const auto& member : it->value.GetObject()) {
+                        if (member.value.IsInt()) {
+                            values[member.name.GetString()] = member.value.GetInt();
+                        }
+                    }
+                }
+            };
+            read_strings("unlocked", out.unlocked);
+            read_records("cleared", out.cleared);
+            read_records("fullCombo", out.full_combo);
+            read_strings("danClears", out.dan_clears);
+            {
+                auto it = doc.FindMember("storyClears");
+                if (it != doc.MemberEnd() && it->value.IsArray()) {
+                    for (const auto& v : it->value.GetArray()) {
+                        if (v.IsInt()) out.story_clears.push_back(v.GetInt());
+                    }
+                }
+            }
+            read_strings("titles", out.titles);
+            out.current_title = json_string(doc, "currentTitle");
+        }
+
+    } // namespace
+
     void unlock_load_player_data() {
         g_player = PlayerUnlockData{};
         const std::string text = read_file(g_player_data_path);
         if (text.empty()) {
+            return;
+        }
+        // Checksum gate (cowtaiko_save_guard.h): a legacy file without
+        // "_checksum" is accepted and gains one on the next save; a
+        // mismatched checksum is never applied -- the file is
+        // quarantined to player-data.json.tampered and its values kept
+        // only as a snapshot for reference / final-boss staging. The
+        // flag/snapshot are sticky across later clean loads.
+        if (save_guard::verify("player-data", text) == save_guard::VerifyResult::Tampered) {
+            rapidjson::Document doc;
+            if (!doc.Parse(text.c_str()).HasParseError() && doc.IsObject()) {
+                PlayerUnlockData snapshot;
+                parse_player_fields(doc, snapshot);
+                g_tampered_player = snapshot;
+            }
+            const auto& record = save_guard::record_tamper("player-data", g_player_data_path, text);
+            log_line("CowTaiko unlock: player data checksum mismatch, quarantined to " +
+                     record.quarantine_path.string() + "; starting from empty player data");
             return;
         }
         rapidjson::Document doc;
@@ -255,41 +322,15 @@ namespace cowtaiko {
                      ", starting from empty player data (file left untouched until next save)");
             return;
         }
-        g_player.cow_coins = std::max(0, json_int(doc, "cowCoins", 0));
-        auto read_strings = [&](const char* key, std::vector<std::string>& out) {
-            auto it = doc.FindMember(key);
-            if (it != doc.MemberEnd() && it->value.IsArray()) {
-                for (const auto& v : it->value.GetArray()) {
-                    if (v.IsString()) {
-                        out.emplace_back(v.GetString());
-                    }
-                }
-            }
-        };
-        auto read_records = [&](const char* key, std::map<std::string, int>& out) {
-            auto it = doc.FindMember(key);
-            if (it != doc.MemberEnd() && it->value.IsObject()) {
-                for (const auto& member : it->value.GetObject()) {
-                    if (member.value.IsInt()) {
-                        out[member.name.GetString()] = member.value.GetInt();
-                    }
-                }
-            }
-        };
-        read_strings("unlocked", g_player.unlocked);
-        read_records("cleared", g_player.cleared);
-        read_records("fullCombo", g_player.full_combo);
-        read_strings("danClears", g_player.dan_clears);
-        {
-            auto it = doc.FindMember("storyClears");
-            if (it != doc.MemberEnd() && it->value.IsArray()) {
-                for (const auto& v : it->value.GetArray()) {
-                    if (v.IsInt()) g_player.story_clears.push_back(v.GetInt());
-                }
-            }
-        }
-        read_strings("titles", g_player.titles);
-        g_player.current_title = json_string(doc, "currentTitle");
+        parse_player_fields(doc, g_player);
+    }
+
+    bool player_data_tamper_detected() {
+        return save_guard::tamper_record_for("player-data") != nullptr;
+    }
+
+    const PlayerUnlockData* tampered_player_data_snapshot() {
+        return g_tampered_player ? &*g_tampered_player : nullptr;
     }
 
     bool unlock_save_player_data() {
@@ -341,7 +382,8 @@ namespace cowtaiko {
                 log_line("CowTaiko unlock: could not write " + tmp.string());
                 return false;
             }
-            out << buffer.GetString() << "\n";
+            const std::string signed_text = save_guard::sign("player-data", buffer.GetString());
+            out << (signed_text.empty() ? buffer.GetString() : signed_text.c_str()) << "\n";
         }
         fs::rename(tmp, g_player_data_path, ec);
         if (ec) {

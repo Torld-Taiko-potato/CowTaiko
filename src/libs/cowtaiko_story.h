@@ -118,6 +118,14 @@ namespace cowtaiko::story {
     SaveData& save();
     bool load_save();
     bool store_save();
+    // Tamper detection (cowtaiko_save_guard.h): true once a story save
+    // with a bad "_checksum" was quarantined this session (sticky).
+    // The edited values are not applied; tampered_save_snapshot() keeps
+    // them readable for reference / final-boss staging, and
+    // save_guard::tamper_record_for("story-save") has the raw JSON and
+    // the .tampered quarantine path. nullptr when nothing was detected.
+    bool save_tamper_detected();
+    const SaveData* tampered_save_snapshot();
     void reset_save();
     bool is_chapter_cleared(int chapter_number);
     void mark_chapter_cleared(int chapter_number);

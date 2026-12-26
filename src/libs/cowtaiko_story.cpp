@@ -1,5 +1,9 @@
 #include "cowtaiko_story.h"
 
+#include <optional>
+
+#include "cowtaiko_save_guard.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
@@ -17,6 +21,9 @@ namespace cowtaiko::story {
         bool g_chapter_loaded = false;
         SaveData g_save;
         bool g_save_loaded = false;
+        // Parsed values from a tampered save, kept for reference only
+        // (final-boss staging); never applied to g_save. Sticky.
+        std::optional<SaveData> g_tampered_save;
 
         std::string read_file(const fs::path& path) {
             std::ifstream in(path, std::ios::binary);
@@ -371,10 +378,66 @@ namespace cowtaiko::story {
         return g_save;
     }
 
+    namespace {
+
+        // Field extraction shared by load_save and the tamper snapshot.
+        // Raw values as written; chapter/node fix-ups live in load_save.
+        void parse_save_fields(const rapidjson::Document& doc, SaveData& out) {
+            out = SaveData{};
+            out.chapter = json_int(doc, "chapter", 1);
+            out.node = json_int(doc, "node", chapter().first_node());
+            out.level = std::max(1, json_int(doc, "level", 1));
+            out.exp = std::max(0, json_int(doc, "exp", 0));
+            out.atk_bonus = std::max(0, json_int(doc, "atkBonus", 0));
+            out.exp_bonus = std::max(0, json_int(doc, "expBonus", 0));
+            out.coin_bonus = std::max(0, json_int(doc, "coinBonus", 0));
+            out.milk = std::max(0, json_int(doc, "milk", 0));
+            out.charm = std::max(0, json_int(doc, "charm", 0));
+            out.lose_streak = std::max(0, json_int(doc, "loseStreak", 0));
+            out.chapter_cleared = json_bool(doc, "chapterCleared", false);
+            auto read_ints = [&](const char* key, std::vector<int>& values) {
+                auto it = doc.FindMember(key);
+                if (it != doc.MemberEnd() && it->value.IsArray()) {
+                    for (const auto& value : it->value.GetArray()) {
+                        if (value.IsInt()) {
+                            values.push_back(value.GetInt());
+                        }
+                    }
+                }
+            };
+            read_ints("badEnds", out.bad_ends);
+            read_ints("specialEnds", out.special_ends);
+            read_ints("clearedChapters", out.cleared_chapters);
+            read_ints("visitedNodes", out.visited_nodes);
+        }
+
+    } // namespace
+
     bool load_save() {
         g_save_loaded = true;
-        const std::string text = read_file(save_path());
+        const fs::path path = save_path();
+        const std::string text = read_file(path);
         if (text.empty()) {
+            g_save = SaveData{};
+            g_save.node = chapter().first_node();
+            return false;
+        }
+        // Checksum gate (cowtaiko_save_guard.h): a legacy save without
+        // "_checksum" is accepted and gains one on the next store_save;
+        // a mismatched checksum is never applied -- the file is
+        // quarantined to story-save.json.tampered and its values kept
+        // only as a snapshot for reference / final-boss staging.
+        if (save_guard::verify("story-save", text) == save_guard::VerifyResult::Tampered) {
+            rapidjson::Document doc;
+            if (!doc.Parse(text.c_str()).HasParseError() && doc.IsObject()) {
+                SaveData snapshot;
+                parse_save_fields(doc, snapshot);
+                g_tampered_save = snapshot;
+            }
+            const auto& record = save_guard::record_tamper("story-save", path, text);
+            std::fprintf(stderr,
+                         "CowTaiko story: save checksum mismatch, quarantined to %s; starting fresh\n",
+                         record.quarantine_path.string().c_str());
             g_save = SaveData{};
             g_save.node = chapter().first_node();
             return false;
@@ -385,53 +448,7 @@ namespace cowtaiko::story {
             g_save.node = chapter().first_node();
             return false;
         }
-        g_save.chapter = json_int(doc, "chapter", 1);
-        g_save.node = json_int(doc, "node", chapter().first_node());
-        g_save.level = std::max(1, json_int(doc, "level", 1));
-        g_save.exp = std::max(0, json_int(doc, "exp", 0));
-        g_save.atk_bonus = std::max(0, json_int(doc, "atkBonus", 0));
-        g_save.exp_bonus = std::max(0, json_int(doc, "expBonus", 0));
-        g_save.coin_bonus = std::max(0, json_int(doc, "coinBonus", 0));
-        g_save.milk = std::max(0, json_int(doc, "milk", 0));
-        g_save.charm = std::max(0, json_int(doc, "charm", 0));
-        g_save.lose_streak = std::max(0, json_int(doc, "loseStreak", 0));
-        g_save.chapter_cleared = json_bool(doc, "chapterCleared", false);
-        g_save.bad_ends.clear();
-        auto bad_it = doc.FindMember("badEnds");
-        if (bad_it != doc.MemberEnd() && bad_it->value.IsArray()) {
-            for (const auto& value : bad_it->value.GetArray()) {
-                if (value.IsInt()) {
-                    g_save.bad_ends.push_back(value.GetInt());
-                }
-            }
-        }
-        g_save.special_ends.clear();
-        auto special_it = doc.FindMember("specialEnds");
-        if (special_it != doc.MemberEnd() && special_it->value.IsArray()) {
-            for (const auto& value : special_it->value.GetArray()) {
-                if (value.IsInt()) {
-                    g_save.special_ends.push_back(value.GetInt());
-                }
-            }
-        }
-        g_save.cleared_chapters.clear();
-        auto cleared_it = doc.FindMember("clearedChapters");
-        if (cleared_it != doc.MemberEnd() && cleared_it->value.IsArray()) {
-            for (const auto& value : cleared_it->value.GetArray()) {
-                if (value.IsInt()) {
-                    g_save.cleared_chapters.push_back(value.GetInt());
-                }
-            }
-        }
-        g_save.visited_nodes.clear();
-        auto visited_it = doc.FindMember("visitedNodes");
-        if (visited_it != doc.MemberEnd() && visited_it->value.IsArray()) {
-            for (const auto& value : visited_it->value.GetArray()) {
-                if (value.IsInt()) {
-                    g_save.visited_nodes.push_back(value.GetInt());
-                }
-            }
-        }
+        parse_save_fields(doc, g_save);
         if (!chapter().find(g_save.node)) {
             g_save.node = chapter().first_node();
         }
@@ -454,6 +471,14 @@ namespace cowtaiko::story {
             }
         }
         return true;
+    }
+
+    bool save_tamper_detected() {
+        return save_guard::tamper_record_for("story-save") != nullptr;
+    }
+
+    const SaveData* tampered_save_snapshot() {
+        return g_tampered_save ? &*g_tampered_save : nullptr;
     }
 
     bool store_save() {
@@ -506,7 +531,8 @@ namespace cowtaiko::story {
             std::fprintf(stderr, "CowTaiko story: cannot write save %s\n", path.string().c_str());
             return false;
         }
-        out << buffer.GetString() << "\n";
+        const std::string signed_text = save_guard::sign("story-save", buffer.GetString());
+        out << (signed_text.empty() ? buffer.GetString() : signed_text.c_str()) << "\n";
         return static_cast<bool>(out);
     }
 
