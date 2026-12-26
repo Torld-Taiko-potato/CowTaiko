@@ -16,7 +16,7 @@ namespace {
         return tex.screen_height / 720.0f;
     }
 
-    void draw_text(const std::string& text, float x, float y, int size, Color color, bool center = false) {
+    void draw_story_text(const std::string& text, float x, float y, int size, Color color, bool center = false) {
         const float s = scale();
         const int font_size = static_cast<int>(size * s);
         Font font = font_manager.get_font(text, font_size);
@@ -25,10 +25,24 @@ namespace {
             const Vec2 dim = measure_text_ex(font, text.c_str(), static_cast<float>(font_size), 1.0f);
             draw_x = (tex.screen_width - dim.x) / 2.0f;
         }
-        // simple outline: dark copies offset by a couple of pixels
-        for (const Vec2 off : {Vec2{-2, 0}, Vec2{2, 0}, Vec2{0, -2}, Vec2{0, 2}}) {
-            draw_text_ex(font, text.c_str(), Vec2{draw_x + off.x * s, y * s + off.y * s},
-                         static_cast<float>(font_size), 1.0f, Color(40, 30, 25, 255));
+        // White outline (user request): copies of the text in a ring around
+        // the glyphs. Light text also gets a dark inner ring so it stays
+        // readable on bright backgrounds; dark text gets the white ring
+        // alone, which keeps the chunky font from blobbing together.
+        const float luminance = 0.299f * color.r + 0.587f * color.g + 0.114f * color.b;
+        const float radius = std::clamp(size / 13.0f, 2.0f, 4.0f);
+        auto ring = [&](Color ring_color, float ring_radius) {
+            for (int i = 0; i < 16; ++i) {
+                const float angle = static_cast<float>(i) * 3.14159265f / 8.0f;
+                draw_text_ex(font, text.c_str(),
+                             Vec2{draw_x + std::cos(angle) * ring_radius * s,
+                                  y * s + std::sin(angle) * ring_radius * s},
+                             static_cast<float>(font_size), 1.0f, ring_color);
+            }
+        };
+        ring(Color::WHITE, radius + (luminance > 160.0f ? 1.6f : 0.0f));
+        if (luminance > 160.0f) {
+            ring(Color(40, 30, 25, 255), radius * 0.55f);
         }
         draw_text_ex(font, text.c_str(), Vec2{draw_x, y * s}, static_cast<float>(font_size), 1.0f, color);
     }
@@ -103,6 +117,19 @@ void StoryScreen::on_screen_start() {
     }
     state = State::Map;
     message.clear();
+    {
+        auto pd = scores_manager.get_player_data(get_player_id(global_data.player_num));
+        hero = make_chara_from_player_data(pd ? &*pd : nullptr);
+        if (pd) {
+            hero->set_don_colors(pd->chara_color_1, pd->chara_color_2, pd->chara_color_3);
+            hero->apply_face(pd->chara_face_index);
+        } else {
+            hero->set_don_colors(chara_default_color_1(global_data.player_num),
+                                 chara_default_color_2(global_data.player_num), {249, 240, 225, 255});
+        }
+        hero_anim = AnimIndex::DON_NORMAL;
+        hero->set_anim(hero_anim);
+    }
     if (global_data.story_battle.pending_result) {
         apply_battle_result();
     }
@@ -227,6 +254,9 @@ std::optional<Screens> StoryScreen::update() {
     if (auto result = Screen::update()) {
         return result;
     }
+    if (hero) {
+        hero->update(get_current_ms());
+    }
     const story_data::Node* node = current_node();
     const bool confirm = menu_confirm_pressed();
     const bool left = menu_left_pressed();
@@ -338,13 +368,25 @@ std::optional<Screens> StoryScreen::update() {
     return std::nullopt;
 }
 
+void StoryScreen::draw_hero(float x, float y, float scale_mul, AnimIndex anim) {
+    if (!hero) {
+        return;
+    }
+    if (anim != hero_anim) {
+        hero_anim = anim;
+        hero->set_anim(anim);
+    }
+    const float s = scale();
+    hero->draw(x * s, y * s, scale_mul);
+}
+
 void StoryScreen::draw_hud() {
     const story_data::SaveData& save = story_data::save();
     draw_panel(16, 14, 520, 64, Color(0, 0, 0, 150));
-    draw_text(player_name + "　Lv" + std::to_string(save.level) + "　EXP " + std::to_string(save.exp) + "/" +
+    draw_story_text(player_name + "　Lv" + std::to_string(save.level) + "　EXP " + std::to_string(save.exp) + "/" +
                   std::to_string(story_data::exp_for_next_level(save.level)),
               34, 22, 26, Color::WHITE);
-    draw_text("Cowコイン " + std::to_string(cowtaiko::cow_coins()) + "　ミルク" + std::to_string(save.milk) +
+    draw_story_text("Cowコイン " + std::to_string(cowtaiko::cow_coins()) + "　ミルク" + std::to_string(save.milk) +
                   "　お守り" + std::to_string(save.charm),
               34, 50, 22, Color(255, 230, 150, 255));
     if (!save.bad_ends.empty()) {
@@ -353,13 +395,13 @@ void StoryScreen::draw_hud() {
             text += " その" + std::to_string(number);
         }
         draw_panel(880, 14, 384, 44, Color(0, 0, 0, 150));
-        draw_text(text, 900, 22, 22, Color(220, 200, 255, 255));
+        draw_story_text(text, 900, 22, 22, Color(220, 200, 255, 255));
     }
 }
 
 void StoryScreen::draw_map() {
     draw_image("story/map_bg", 0, 0, 1280, 720);
-    draw_text(story_data::chapter().title, 0, 92, 40, Color::WHITE, true);
+    draw_story_text(story_data::chapter().title, 0, 92, 40, Color::WHITE, true);
     const story_data::SaveData& save = story_data::save();
     for (const story_data::Node& node : story_data::chapter().nodes) {
         const float x = node.map_x * 1280.0f - 36;
@@ -381,16 +423,17 @@ void StoryScreen::draw_map() {
         draw_image(icon, x + (72 - size) / 2, y + (72 - size) / 2, size, size);
         if (current) {
             draw_image("story/calf", x - 48, y - 128, 120, 150);
+            draw_hero(x + 118, y - 34, 0.55f, AnimIndex::DON_NORMAL);
             const float panel_x = std::clamp(x - 130.0f, 16.0f, 920.0f);
             draw_panel(panel_x, y + 78, 340, 46, Color(0, 0, 0, 170));
-            draw_text(node.title, panel_x + 18, y + 86, 24, Color::WHITE);
+            draw_story_text(node.title, panel_x + 18, y + 86, 24, Color::WHITE);
         }
     }
     if (!message.empty() && message.rfind("WIN:", 0) != 0) {
         draw_panel(240, 640, 800, 52, Color(0, 0, 0, 170));
-        draw_text(message, 0, 652, 26, Color(255, 240, 180, 255), true);
+        draw_story_text(message, 0, 652, 26, Color(255, 240, 180, 255), true);
     } else {
-        draw_text("ドンで進む　カッ（戻るキー）でエントリーへ", 0, 676, 24, Color::WHITE, true);
+        draw_story_text("ドンで進む　カッ（戻るキー）でエントリーへ", 0, 676, 24, Color::WHITE, true);
     }
     draw_hud();
 }
@@ -419,39 +462,48 @@ void StoryScreen::draw_dialogue() {
     } else if (line.speaker == "ムート" || line.speaker == "兵士") {
         portrait = "story/enemy_cow";
     }
-    if (line.speaker != "player" && line.speaker != "黒い影" && line.speaker != "ナレーション") {
-        draw_image(portrait, 80, 140, 360, 450);
+    if (line.speaker == "player") {
+        draw_hero(260, 360, 0.95f, AnimIndex::DON_NORMAL);
+    } else {
+        if (line.speaker != "黒い影" && line.speaker != "ナレーション") {
+            draw_image(portrait, 80, 140, 360, 450);
+        }
+        draw_hero(1080, 380, 0.9f,
+                  win_dialogue ? AnimIndex::DON_RESULT_CLEAR_LOOP
+                  : line.speaker == "黒い影" ? AnimIndex::DON_MISS_NORMAL
+                                              : AnimIndex::DON_NORM_LOOP);
     }
     if (line.speaker == "黒い影") {
         draw_panel(430, 180, 420, 360, Color(10, 10, 18, 235));
-        draw_text("？？？", 0, 320, 54, Color(160, 160, 190, 255), true);
+        draw_story_text("？？？", 0, 320, 54, Color(160, 160, 190, 255), true);
     }
     draw_image("story/dialogue_frame", 90, 500, 1100, 190);
-    draw_text(speaker_name(line.speaker), 140, 524, 30, Color(160, 90, 30, 255));
+    draw_story_text(speaker_name(line.speaker), 140, 524, 30, Color(160, 90, 30, 255));
     const std::string text = replace_all(line.text, "主人公", player_name);
-    draw_text(text, 140, 572, 36, Color(50, 40, 35, 255));
-    draw_text("ドンで次へ", 1030, 648, 22, Color(120, 100, 80, 255));
+    draw_story_text(text, 140, 572, 36, Color(50, 40, 35, 255));
+    draw_story_text("ドンで次へ", 1030, 648, 22, Color(120, 100, 80, 255));
     draw_hud();
 }
 
 void StoryScreen::draw_shop() {
     draw_image("story/map_bg", 0, 0, 1280, 720);
-    draw_text("モー用品店", 0, 100, 44, Color::WHITE, true);
+    draw_story_text("モー用品店", 0, 100, 44, Color::WHITE, true);
     draw_image("story/chief_cow", 70, 220, 300, 375);
+    draw_hero(1180, 360, 0.9f, AnimIndex::DON_GENERAL1P_ITEM_LOOP);
     for (int i = 0; i <= SHOP_COUNT; ++i) {
         const float y = 190.0f + i * 74.0f;
         const bool selected = i == shop_index;
         draw_panel(430, y, 720, 62, selected ? Color(255, 190, 60, 235) : Color(255, 252, 240, 225));
         if (i < SHOP_COUNT) {
-            draw_text(std::string(SHOP_ITEMS[i].name) + "　" + std::to_string(SHOP_ITEMS[i].price) + "コイン", 460,
+            draw_story_text(std::string(SHOP_ITEMS[i].name) + "　" + std::to_string(SHOP_ITEMS[i].price) + "コイン", 460,
                       y + 6, 28, Color(50, 40, 35, 255));
-            draw_text(SHOP_ITEMS[i].desc, 460, y + 36, 20, Color(110, 90, 70, 255));
+            draw_story_text(SHOP_ITEMS[i].desc, 460, y + 36, 20, Color(110, 90, 70, 255));
         } else {
-            draw_text("店を出て先へ進む", 460, y + 14, 28, Color(50, 40, 35, 255));
+            draw_story_text("店を出て先へ進む", 460, y + 14, 28, Color(50, 40, 35, 255));
         }
     }
     if (!message.empty()) {
-        draw_text(message, 0, 652, 26, Color::WHITE, true);
+        draw_story_text(message, 0, 652, 26, Color::WHITE, true);
     }
     draw_hud();
 }
@@ -460,12 +512,13 @@ void StoryScreen::draw_branch() {
     const story_data::Node* node = current_node();
     draw_image("story/map_bg", 0, 0, 1280, 720);
     draw_image("story/calf", 540, 190, 200, 250);
-    draw_text("どっちへ行く？", 0, 120, 42, Color::WHITE, true);
+    draw_hero(430, 330, 1.0f, AnimIndex::DON_SELECT_LOOP);
+    draw_story_text("どっちへ行く？", 0, 120, 42, Color::WHITE, true);
     if (node) {
         draw_panel(180, 500, 400, 80, choice == 0 ? Color(255, 190, 60, 235) : Color(255, 252, 240, 225));
-        draw_text(node->choice_a, 210, 524, 30, Color(50, 40, 35, 255));
+        draw_story_text(node->choice_a, 210, 524, 30, Color(50, 40, 35, 255));
         draw_panel(700, 500, 400, 80, choice == 1 ? Color(255, 190, 60, 235) : Color(255, 252, 240, 225));
-        draw_text(node->choice_b, 730, 524, 30, Color(50, 40, 35, 255));
+        draw_story_text(node->choice_b, 730, 524, 30, Color(50, 40, 35, 255));
     }
     draw_hud();
 }
@@ -486,22 +539,24 @@ void StoryScreen::draw_bad_end() {
         {"ナレーション", "静かな牧場の番人は、音の戻る朝を待ち続けた。"},
     };
     draw_image("story/badend_bg", 0, 0, 1280, 720);
-    draw_text("バッドエンドその1　静かな牧場の番人", 0, 80, 42, Color(230, 225, 255, 255), true);
+    draw_story_text("バッドエンドその1　静かな牧場の番人", 0, 80, 42, Color(230, 225, 255, 255), true);
     draw_image("story/calf", 90, 190, 300, 375);
+    draw_hero(760, 350, 1.1f, AnimIndex::DON_RESULT_FAILURE_LOOP);
     if (line_index < 12) {
         const auto& line = LINES[line_index];
         draw_image("story/dialogue_frame", 90, 500, 1100, 190);
-        draw_text(speaker_name(line.speaker), 140, 524, 30, Color(160, 90, 30, 255));
-        draw_text(line.text, 140, 572, 36, Color(50, 40, 35, 255));
+        draw_story_text(speaker_name(line.speaker), 140, 524, 30, Color(160, 90, 30, 255));
+        draw_story_text(line.text, 140, 572, 36, Color(50, 40, 35, 255));
     }
 }
 
 void StoryScreen::draw_cleared() {
     draw_image("story/map_bg", 0, 0, 1280, 720);
     draw_image("story/calf", 470, 170, 340, 425);
-    draw_text("第1章クリア！", 0, 110, 56, Color::WHITE, true);
-    draw_text("奪われた朝の音は、村に戻った。", 0, 190, 30, Color::WHITE, true);
-    draw_text("ドンでエントリーへ戻る", 0, 620, 26, Color::WHITE, true);
+    draw_hero(840, 340, 1.2f, AnimIndex::DON_RESULT_FULL_LOOP);
+    draw_story_text("第1章クリア！", 0, 110, 56, Color::WHITE, true);
+    draw_story_text("奪われた朝の音は、村に戻った。", 0, 190, 30, Color::WHITE, true);
+    draw_story_text("ドンでエントリーへ戻る", 0, 620, 26, Color::WHITE, true);
     draw_hud();
 }
 
@@ -518,67 +573,58 @@ void StoryScreen::draw() {
 }
 
 // ---- story battle ----
+// The battle itself is the enso_battle screen (BattleGameScreen): the
+// story enemy is fielded as its boss, so the enemy display, HP gauge,
+// hit effects and stage all come from enso_battle. Story only supplies
+// the setup (stage / HP / attack from level and items), the miss heal,
+// and the win/lose hand-back through global_data.story_battle.
 
-void StoryGameScreen::on_note(const Note& note, Judgments judgment) {
-    if (ended || note.type < NoteType::DON || note.type > NoteType::KAT_L) {
+BattleGameScreen::Setup StoryGameScreen::battle_setup() const {
+    Setup setup;
+    setup.stage = global_data.story_battle.boss ? 2 : 1;
+    setup.boss = true;
+    setup.boss_hp_max = std::max(1, global_data.story_battle.enemy_hp_max);
+    setup.boss_hp = setup.boss_hp_max;
+    const story_data::SaveData& save = story_data::save();
+    setup.attack = 8 + (save.level - 1) * 2 + save.atk_bonus * 3;
+    // no skills/chests/orbs in story battles, and nothing is submitted
+    setup.skill_slots = {};
+    return setup;
+}
+
+void StoryGameScreen::on_battle_note(const Note& note, Judgments judgment) {
+    if (judgment != Judgments::BAD || ended) {
         return;
     }
-    if (judgment == Judgments::BAD) {
-        // the enemy takes a little sound back, unless a cowbell charm is held
-        if (story_data::save().charm <= 0) {
-            enemy_hp = std::min(enemy_hp_max, enemy_hp + 4);
-        }
-        return;
+    // the enemy takes a little sound back, unless a cowbell charm is held
+    if (story_data::save().charm <= 0) {
+        heal_boss(4);
     }
-    const bool big = note.type == NoteType::DON_L || note.type == NoteType::KAT_L;
-    enemy_hp = std::max(0, enemy_hp - story_data::note_damage(judgment == Judgments::GOOD, big));
 }
 
 void StoryGameScreen::initialize_chart(const fs::path& song) {
-    GameScreen::initialize_chart(song);
-    enemy_hp_max = std::max(1, global_data.story_battle.enemy_hp_max);
-    enemy_hp = enemy_hp_max;
-    rolls_seen = 0;
     ended = false;
-    if (!players.empty()) {
-        players[0]->on_note_judged = [this](const Note& note, Judgments judgment) { on_note(note, judgment); };
-    }
+    BattleGameScreen::initialize_chart(song);
 }
 
 void StoryGameScreen::on_screen_start() {
-    GameScreen::on_screen_start();
-    tex.load_folders("story", {"story"});
+    BattleGameScreen::on_screen_start();
 }
 
 std::optional<Screens> StoryGameScreen::update() {
-    auto next = GameScreen::update();
-    if (!players.empty()) {
-        const int rolls = players[0]->result().drumroll;
-        if (rolls > rolls_seen && !ended) {
-            enemy_hp = std::max(0, enemy_hp - (rolls - rolls_seen) * 2);
-            rolls_seen = rolls;
-        }
-        if (!ended && clock.position() >= players[0]->end_time) {
-            ended = true;
-            global_data.story_battle.won = enemy_hp <= 0;
-            global_data.story_battle.pending_result = true;
-        }
+    auto next = BattleGameScreen::update();
+    if (!ended && !players.empty() && clock.position() >= players[0]->end_time) {
+        ended = true;
+        global_data.story_battle.won = boss_hp_value() <= 0;
+        global_data.story_battle.pending_result = true;
     }
     return next;
 }
 
 void StoryGameScreen::draw() {
-    GameScreen::draw();
-    const float s = scale();
-    const std::string enemy = global_data.story_battle.enemy;
-    draw_image(global_data.story_battle.boss ? "story/enemy_boss" : "story/enemy_cow", 1020, 30, 220, 275);
-    draw_panel(640, 18, 620, 92, Color(0, 0, 0, 160));
-    draw_text(enemy + "　HP " + std::to_string(enemy_hp) + " / " + std::to_string(enemy_hp_max), 664, 26, 28,
-              Color::WHITE);
-    draw_image("story/hp_frame", 664, 62, 520, 40);
-    const float ratio = enemy_hp_max > 0 ? static_cast<float>(enemy_hp) / enemy_hp_max : 0.0f;
-    if (ratio > 0.0f) {
-        draw_rectangle_rounded(Rect{674 * s, 68 * s, 500 * ratio * s, 28 * s}, 0.5f, 8, Color(235, 70, 80, 255));
-    }
-    draw_image("story/calf", 24, 505, 140, 175);
+    BattleGameScreen::draw();
+    // enemy name + numeric HP on top of the enso_battle gauge
+    draw_story_text(global_data.story_battle.enemy + "　HP " + std::to_string(std::max(0, boss_hp_value())) + " / " +
+                  std::to_string(boss_hp_max_value()),
+              24, 16, 26, Color::WHITE);
 }

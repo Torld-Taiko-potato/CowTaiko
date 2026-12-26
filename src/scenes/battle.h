@@ -45,6 +45,31 @@ public:
 };
 
 class BattleGameScreen : public GameScreen {
+protected:
+    // How one battle is fielded. The enso_battle mode fills this from the
+    // network status; other modes (story) override battle_setup() to call
+    // this screen up with their own enemy/HP/attack.
+    struct Setup {
+        int stage = 1;
+        bool boss = false;
+        int boss_hp = 0;
+        int boss_hp_max = 0;
+        int attack = 30;
+        bool orbs = false;
+        int best_power = -1;
+        int moves = 1;
+        bool hacchake = false;
+        std::vector<int> skill_slots;
+    };
+    virtual Setup battle_setup() const;
+    // false: local battle only -- no status fetch, no result submission
+    virtual bool records_battle() const { return true; }
+    virtual void on_battle_note(const Note&, Judgments) {}
+    void heal_boss(int amount);
+    int boss_hp_value() const { return boss_hp; }
+    int boss_hp_max_value() const { return boss_hp_max; }
+
+private:
     std::optional<BattleOverlay> overlay;
     std::mt19937 rng{std::random_device{}()};
 
@@ -53,6 +78,11 @@ class BattleGameScreen : public GameScreen {
     int stage = 0;
     bool boss = false;
     int boss_hp = 0;
+    int boss_hp_max = 0;
+    bool orbs = false;
+    int best_power = -1;
+    int moves = 1;
+    bool hacchake = false;
     std::deque<int> field;
     int enemy_hp = 0;
     int total_damage = 0;

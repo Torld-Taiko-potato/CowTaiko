@@ -170,10 +170,37 @@ void BattleGameScreen::initialize_chart(const fs::path& song) {
     apply_overlay_layout();
 }
 
+BattleGameScreen::Setup BattleGameScreen::battle_setup() const {
+    Setup setup;
+    setup.stage = battle.stage;
+    setup.boss = battle_is_boss_stage(setup.stage) && battle.boss_hp_max > 0;
+    setup.boss_hp = battle.boss_hp;
+    setup.boss_hp_max = battle.boss_hp_max;
+    setup.attack = battle_base_attack(battle.bond);
+    setup.orbs = battle.orbs;
+    setup.best_power = battle.tracked ? battle.best_power : -1;
+    setup.moves = battle.moves;
+    setup.hacchake = battle.hacchake;
+    setup.skill_slots = global_data.battle_skills;
+    return setup;
+}
+
+void BattleGameScreen::heal_boss(int amount) {
+    if (boss) {
+        boss_hp = std::min(boss_hp_max, boss_hp + amount);
+    }
+}
+
 void BattleGameScreen::start_battle() {
-    stage = battle.stage;
-    boss = battle_is_boss_stage(stage) && battle.boss_hp_max > 0;
-    attack = battle_base_attack(battle.bond);
+    const Setup setup = battle_setup();
+    stage = setup.stage;
+    boss = setup.boss;
+    boss_hp_max = setup.boss_hp_max;
+    orbs = setup.orbs;
+    best_power = setup.best_power;
+    moves = setup.moves;
+    hacchake = setup.hacchake;
+    attack = setup.attack;
     difficulty = global_data.session_data[static_cast<int>(global_data.player_num)].selected_difficulty;
     total_damage = 0;
     skill_notes = 0;
@@ -185,9 +212,9 @@ void BattleGameScreen::start_battle() {
     battle.song = {};
     skill_lands_ms.reset();
     gogo = false;
-    skill_slots = global_data.battle_skills;
+    skill_slots = setup.skill_slots;
     ended = false;
-    boss_hp = battle.boss_hp;
+    boss_hp = setup.boss_hp;
     field.clear();
     while (!boss && std::ssize(field) < BATTLE_FIELD_SIZE) {
         field.push_back(battle_next_enemy(stage, rng));
@@ -201,10 +228,10 @@ void BattleGameScreen::announce_battle() {
     if (!overlay_active()) {
         return;
     }
-    overlay->reset(JudgePos::X, JudgePos::Y, stage, battle.orbs, battle.tracked ? battle.best_power : -1);
+    overlay->reset(JudgePos::X, JudgePos::Y, stage, orbs, best_power);
     const double now = get_current_ms();
     if (boss) {
-        overlay->boss(now, boss_hp, battle.boss_hp_max);
+        overlay->boss(now, boss_hp, boss_hp_max);
     }
     for (const int kind : field) {
         overlay->pop_enemy(now, kind);
@@ -230,7 +257,7 @@ void BattleGameScreen::apply_overlay_layout() {
 }
 
 void BattleGameScreen::on_screen_start() {
-    if (global_data.mode_switch) {
+    if (global_data.mode_switch && records_battle()) {
         load_battle_status();
     }
     GameScreen::on_screen_start();
@@ -278,6 +305,7 @@ void BattleGameScreen::on_note(const Note& note, Judgments judgment) {
     if (note.type < NoteType::DON || note.type > NoteType::KAT_L || ended) {
         return;
     }
+    on_battle_note(note, judgment);
     const BattleHit hit = battle_note_damage(attack, judgment, rng);
     if (hit.damage == 0) {
         return;
@@ -293,7 +321,7 @@ void BattleGameScreen::on_note(const Note& note, Judgments judgment) {
     if (skill_lands_ms || skill_notes < battle_skill_threshold(difficulty, skills_fired)) {
         return;
     }
-    const int move = battle_slot_move(skill_slots, battle.moves, battle.hacchake, skills_fired, rng);
+    const int move = battle_slot_move(skill_slots, moves, hacchake, skills_fired, rng);
     if (move >= 0) {
         ++skills_fired;
         skill_lands_ms = now + SKILL_HIT_MS;
@@ -301,7 +329,7 @@ void BattleGameScreen::on_note(const Note& note, Judgments judgment) {
             overlay->start_skill(now, move + 1);
         }
         std::uniform_real_distribution<double> roll(0.0, 1.0);
-        if (battle.orbs && orb_chests < BATTLE_MAX_CHESTS && roll(rng) < BATTLE_ORB_CHEST_CHANCE) {
+        if (orbs && orb_chests < BATTLE_MAX_CHESTS && roll(rng) < BATTLE_ORB_CHEST_CHANCE) {
             ++orb_chests;
             if (overlay_active()) {
                 overlay->drop_chest(now, true);
@@ -331,11 +359,13 @@ void BattleGameScreen::update_battle() {
     }
     if (!ended && clock.position() >= players[0]->end_time) {
         ended = true;
-        battle.song = {true,   stage,          difficulty,
-                       boss,   battle.boss_hp, battle.boss_hp_max,
-                       kills,  total_damage,   total_damage / BATTLE_POWER_DAMAGE,
-                       chests, orb_chests};
-        submit_song();
+        if (records_battle()) {
+            battle.song = {true,   stage,          difficulty,
+                           boss,   battle.boss_hp, battle.boss_hp_max,
+                           kills,  total_damage,   total_damage / BATTLE_POWER_DAMAGE,
+                           chests, orb_chests};
+            submit_song();
+        }
         if (overlay_active()) {
             overlay->song_end(now, players[0]->get_bad() == 0);
         }
