@@ -499,9 +499,13 @@ void BattleGameScreen::draw() {
     draw_battle_back();
 
     if (!end_roll) {
+        // Final boss score battle: only the two Don-chans; the player
+        // sits at the top-left, the opponent on the bottom lane.
         static constexpr float CHARA_X = 330.0f;
         static constexpr float CHARA_Y = 640.0f;
-        players[0]->move_stage_chara(CHARA_X * tex.screen_scale, CHARA_Y * tex.screen_scale);
+        const float chara_x = score_battle ? 170.0f : CHARA_X;
+        const float chara_y = score_battle ? 140.0f : CHARA_Y;
+        players[0]->move_stage_chara(chara_x * tex.screen_scale, chara_y * tex.screen_scale);
         players[0]->draw_stage_chara();
         overlay->draw_cutin(ms);
     }
