@@ -42,8 +42,11 @@ private:
     // Map stage selection (left/right kat): cursor over unlocked nodes,
     // separate from save.node progress so cleared stages can be revisited
     // without rewinding progress.
-    int selected_node = -1;
-    int active_node = -1; // node currently entered, -1 = none
+    // Node ids can be negative (the prologue is -1), so the "none"
+    // sentinel must be a value no node uses.
+    static constexpr int NO_NODE = -1000000;
+    int selected_node = NO_NODE;
+    int active_node = NO_NODE; // node currently entered
     bool replaying = false;
     int choice = 0;
     int shop_index = 0;

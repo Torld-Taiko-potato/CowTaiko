@@ -213,7 +213,7 @@ namespace {
 } // namespace
 
 const story_data::Node* StoryScreen::current_node() const {
-    if (active_node >= 0) {
+    if (active_node != NO_NODE) {
         if (const story_data::Node* node = story_data::chapter().find(active_node)) {
             return node;
         }
@@ -258,7 +258,7 @@ void StoryScreen::on_screen_start() {
     if (global_data.story_battle.pending_result) {
         apply_battle_result();
     }
-    if (selected_node < 0) {
+    if (selected_node == NO_NODE) {
         selected_node = story_data::save().node;
     }
     audio.load_sound(resolve_skin_path("Sounds/campaign/kinotake_bgm.ogg"), "story_bgm_map");
@@ -282,12 +282,12 @@ void StoryScreen::advance_to(int next_id) {
         // Revisiting a cleared stage: back to the map, progress untouched.
         replaying = false;
         selected_node = active_node;
-        active_node = -1;
+        active_node = NO_NODE;
         state = State::Map;
         story_data::store_save();
         return;
     }
-    active_node = -1;
+    active_node = NO_NODE;
     if (next_id < 0 || !story_data::chapter().find(next_id)) {
         save.chapter_cleared = true;
         cowtaiko::record_story_clear(story_data::chapter().number);
@@ -503,7 +503,7 @@ std::optional<Screens> StoryScreen::start_battle(const story_data::Node& node) {
 }
 
 void StoryScreen::enter_node() {
-    active_node = selected_node >= 0 ? selected_node : story_data::save().node;
+    active_node = selected_node != NO_NODE ? selected_node : story_data::save().node;
     replaying = active_node != story_data::save().node || story_data::save().chapter_cleared;
     const story_data::Node* node = current_node();
     if (!node) {
@@ -594,7 +594,7 @@ std::optional<Screens> StoryScreen::update() {
             }
         }
         const story_data::Node* selected =
-            story_data::chapter().find(selected_node >= 0 ? selected_node : story_data::save().node);
+            story_data::chapter().find(selected_node != NO_NODE ? selected_node : story_data::save().node);
         if (confirm && selected) {
             node = selected;
             audio.play_sound("don", VolumePreset::HITSOUND);
@@ -766,7 +766,7 @@ void StoryScreen::draw_map() {
     for (const story_data::Node& node : story_data::chapter().nodes) {
         const float x = node.map_x * 1280.0f - 36;
         const float y = node.map_y * 720.0f - 36;
-        const bool current = node.id == (selected_node >= 0 ? selected_node : save.node);
+        const bool current = node.id == (selected_node != NO_NODE ? selected_node : save.node);
         const bool done = node.id < save.node || save.chapter_cleared;
         std::string icon = "story/node_talk";
         switch (node.type) {
