@@ -91,6 +91,8 @@ namespace cowtaiko {
 
     const PlayerUnlockData& unlock_player_data();
     int cow_coins();
+    // Adds (or spends, when negative) Cow coins and saves. Returns balance.
+    int add_cow_coins(int delta);
     std::string current_title_name(); // "" when none earned / unknown id
 
     // Candidate keys identifying one song: path relative to its official root

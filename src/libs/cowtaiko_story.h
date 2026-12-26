@@ -1,0 +1,104 @@
+#pragma once
+
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace fs = std::filesystem;
+
+// CowTaiko story mode (chapter 1 prototype).
+//
+// Chapter data lives in cowtaiko/story.json (song assignment per battle node,
+// replaceable without rebuilding); when the file is missing or invalid the
+// built-in chapter 1 below is used. Player progress is local only in
+// cowtaiko-local/story-save.json. Cow coins themselves stay in the unlock
+// module's player-data.json; this module only tracks story progress, level,
+// items, the consecutive-loss count and collected bad ends.
+//
+// Design notes (docs/cowtaiko-story.md): the final boss is the player from
+// another timeline; each side believes the other is the enemy. Chapter 1
+// only foreshadows that. Bad ends are numbered for a collection list;
+// bad end No.1 is losing 100 battles in a row in chapter 1.
+
+namespace cowtaiko::story {
+
+    enum class NodeType {
+        Dialogue,
+        Battle,
+        Shop,
+        Branch,
+        Goal,
+    };
+
+    struct DialogueLine {
+        std::string speaker; // "player" / "calf" / "villager" / "enemy" / free text
+        std::string text;
+    };
+
+    struct Node {
+        int id = 0;
+        NodeType type = NodeType::Dialogue;
+        std::string title;
+        float map_x = 0.0f; // 0..1 across the map background
+        float map_y = 0.0f;
+        int next = -1; // next node id, -1 = chapter end
+        // dialogue
+        std::vector<DialogueLine> lines;
+        std::vector<DialogueLine> win_lines; // battle: shown after victory
+        // battle
+        std::string enemy;
+        bool boss = false;
+        int enemy_hp = 300;
+        std::string song; // .tja path, or a title/file-name fragment to search, or "" = auto-pick
+        int difficulty = 1;
+        int exp_reward = 30;
+        int coin_reward = 10;
+        // branch: two choices, each jumps to a node id
+        std::string choice_a;
+        std::string choice_b;
+        int next_a = -1;
+        int next_b = -1;
+    };
+
+    struct Chapter {
+        int number = 1;
+        std::string title;
+        std::vector<Node> nodes;
+        const Node* find(int id) const;
+        int first_node() const;
+    };
+
+    struct SaveData {
+        int chapter = 1;
+        int node = 0; // current node id
+        int level = 1;
+        int exp = 0;
+        int atk_bonus = 0;   // shop: permanent attack up count
+        int exp_bonus = 0;   // shop: exp charm count
+        int coin_bonus = 0;  // shop: coin charm count
+        int milk = 0;        // shop: warm milk stock (next battle enemy HP -20%)
+        int charm = 0;       // shop: cowbell charm stock (negates enemy heal on miss)
+        int lose_streak = 0; // consecutive battle losses; 100 = bad end No.1
+        std::vector<int> bad_ends; // collected bad-end numbers
+        bool chapter_cleared = false;
+    };
+
+    // Loads cowtaiko/story.json when present, otherwise the built-in chapter.
+    const Chapter& chapter();
+    SaveData& save();
+    bool load_save();
+    bool store_save();
+    void reset_save();
+
+    int exp_for_next_level(int level);
+    // Adds exp, returns how many levels were gained.
+    int add_exp(int amount);
+    // Damage one judged note deals at the current level/items.
+    int note_damage(bool good, bool big);
+
+    // Resolves a battle node's song to a .tja path: an existing path is used
+    // as-is, a fragment is searched in the library folders, "" auto-picks a
+    // deterministic chart. Returns empty when nothing playable was found.
+    fs::path resolve_song(const Node& node, const std::vector<fs::path>& library_roots);
+
+} // namespace cowtaiko::story

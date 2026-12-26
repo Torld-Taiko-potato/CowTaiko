@@ -68,6 +68,7 @@
 #include "scenes/retry_game.h"
 #include "scenes/reward_shop.h"
 #include "scenes/settings.h"
+#include "scenes/story.h"
 #include "scenes/song_files.h"
 #include "scenes/song_select.h"
 #include "scenes/song_select_2p.h"
@@ -159,7 +160,9 @@ Screens check_args(int argc, char* argv[]) {
     for (int i = 1; i < argc; i++) {
         std::string arg = argv[i];
 
-        if (arg == "--auto") {
+        if (arg == "--story") {
+            return Screens::STORY;
+        } else if (arg == "--auto") {
             auto_play = true;
         } else if (arg == "--practice") {
             practice = true;
@@ -363,6 +366,8 @@ static void populate_screens(std::unordered_map<Screens, std::unique_ptr<Screen>
         {Screens::KINOTAKE_RESULT, make_screen<KinotakeResultScreen>},
         {Screens::TOTAL_RESULT, make_screen<TotalResultScreen>},
         {Screens::REWARD_SHOP, make_screen<RewardShopScreen>},
+        {Screens::STORY, make_screen<StoryScreen>},
+        {Screens::STORY_GAME, make_screen<StoryGameScreen>},
     };
 
     for (const auto& [id, create] : factories) {

@@ -1,0 +1,397 @@
+{
+  "chapter": 1,
+  "title": "第1章　奪われた朝の音",
+  "nodes": [
+    {
+      "id": 0,
+      "type": "battle",
+      "title": "地点1 モー村はずれの牧草原",
+      "mapX": 0.08,
+      "mapY": 0.86,
+      "next": 1,
+      "enemy": "偵察兵ムート",
+      "enemyHp": 100,
+      "difficulty": 0,
+      "exp": 30,
+      "coins": 20,
+      "song": "",
+      "lines": [
+        {
+          "speaker": "モコ",
+          "text": "モー！　だれかいるモー！"
+        },
+        {
+          "speaker": "モコ",
+          "text": "ぼく、モコ。村の子牛だモー"
+        },
+        {
+          "speaker": "player",
+          "text": "太鼓の音が、聞こえないね"
+        },
+        {
+          "speaker": "モコ",
+          "text": "音、ぜんぶ消えちゃったモー"
+        },
+        {
+          "speaker": "モコ",
+          "text": "村の鐘も、鳴らなくなったモー"
+        },
+        {
+          "speaker": "player",
+          "text": "太鼓を取り戻せば、戻るのかな"
+        },
+        {
+          "speaker": "モコ",
+          "text": "うん！　いっしょに行こうモー！"
+        },
+        {
+          "speaker": "ムート",
+          "text": "へいへい、音ちょうだい"
+        }
+      ],
+      "winLines": [
+        {
+          "speaker": "ムート",
+          "text": "うわー！　音が返ってきたモー！"
+        },
+        {
+          "speaker": "モコ",
+          "text": "やった！　太鼓、すごいモー！"
+        },
+        {
+          "speaker": "player",
+          "text": "よし、村に行こう"
+        },
+        {
+          "speaker": "モコ",
+          "text": "モー村はあっちモー！"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "type": "dialogue",
+      "title": "地点2 モー村広場",
+      "mapX": 0.26,
+      "mapY": 0.74,
+      "next": 2,
+      "lines": [
+        {
+          "speaker": "モー村長",
+          "text": "あら、旅のお客さん"
+        },
+        {
+          "speaker": "モー村長",
+          "text": "うちの村、音が消えてねえ"
+        },
+        {
+          "speaker": "player",
+          "text": "音奪軍団の仕業ですか"
+        },
+        {
+          "speaker": "モー村長",
+          "text": "鐘の音まで持って行かれたよ"
+        },
+        {
+          "speaker": "ウシオ",
+          "text": "（小さく）モー……出ない……"
+        },
+        {
+          "speaker": "モコ",
+          "text": "村長！　太鼓の人が来たモー！"
+        },
+        {
+          "speaker": "モー村長",
+          "text": "その太鼓で、助けておくれ"
+        },
+        {
+          "speaker": "player",
+          "text": "任せてください"
+        },
+        {
+          "speaker": "モー村長",
+          "text": "店で準備もできるよ"
+        },
+        {
+          "speaker": "モー村長",
+          "text": "Cowコインで買えるんだ"
+        },
+        {
+          "speaker": "モコ",
+          "text": "ぼく、店の前で待ってるモー！"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "shop",
+      "title": "モー用品店",
+      "mapX": 0.4,
+      "mapY": 0.84,
+      "next": 3
+    },
+    {
+      "id": 3,
+      "type": "dialogue",
+      "title": "地点2 モー村広場",
+      "mapX": 0.48,
+      "mapY": 0.72,
+      "next": 4,
+      "lines": [
+        {
+          "speaker": "モー村長",
+          "text": "鐘は牛鈴の丘に運ばれたよ"
+        },
+        {
+          "speaker": "player",
+          "text": "取り戻しに行きます"
+        },
+        {
+          "speaker": "モコ",
+          "text": "ぼくも行くモー！"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "battle",
+      "title": "地点3 牛鈴の丘",
+      "mapX": 0.6,
+      "mapY": 0.6,
+      "next": 5,
+      "enemy": "ムートと兵士たち",
+      "enemyHp": 180,
+      "difficulty": 1,
+      "exp": 60,
+      "coins": 50,
+      "song": "",
+      "lines": [
+        {
+          "speaker": "兵士",
+          "text": "この鐘、軍団の宝物庫へ！"
+        },
+        {
+          "speaker": "モコ",
+          "text": "村の鐘だモー！　返してモー！"
+        },
+        {
+          "speaker": "player",
+          "text": "音はみんなのものだよ"
+        },
+        {
+          "speaker": "兵士",
+          "text": "返してほしければ、演奏で勝負！"
+        }
+      ],
+      "winLines": [
+        {
+          "speaker": "兵士",
+          "text": "鐘の音が……戻ってきた！"
+        },
+        {
+          "speaker": "モコ",
+          "text": "チン！　いい音モー！"
+        },
+        {
+          "speaker": "player",
+          "text": "この音が村に戻るんだ"
+        },
+        {
+          "speaker": "兵士",
+          "text": "軍団には言わないでモー……"
+        },
+        {
+          "speaker": "モコ",
+          "text": "店でお守り買おうモー！"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "battle",
+      "title": "地点4 静まり返った森の入口",
+      "mapX": 0.72,
+      "mapY": 0.7,
+      "next": 6,
+      "enemy": "ムート（再戦）",
+      "enemyHp": 250,
+      "difficulty": 1,
+      "exp": 80,
+      "coins": 70,
+      "song": "",
+      "lines": [
+        {
+          "speaker": "モコ",
+          "text": "森、しーんとしてるモー……"
+        },
+        {
+          "speaker": "player",
+          "text": "怖いなら、後ろにいて"
+        },
+        {
+          "speaker": "モコ",
+          "text": "やだ！　ぼくも戦うモー！"
+        },
+        {
+          "speaker": "モコ",
+          "text": "おなかは、すいたモー"
+        },
+        {
+          "speaker": "player",
+          "text": "戦い終わったら、食べよう"
+        },
+        {
+          "speaker": "ムート",
+          "text": "また会ったね！　今度は負けないモー！"
+        }
+      ],
+      "winLines": [
+        {
+          "speaker": "ムート",
+          "text": "音って、返されるとうれしいんだね……"
+        },
+        {
+          "speaker": "モコ",
+          "text": "ほら！　森の音、戻ったモー！"
+        },
+        {
+          "speaker": "player",
+          "text": "よし、塔の前に行こう"
+        },
+        {
+          "speaker": "ムート",
+          "text": "将軍は塔の奥だモー。気をつけて！"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "battle",
+      "title": "地点5 奪われた鐘の塔前",
+      "mapX": 0.84,
+      "mapY": 0.56,
+      "next": 7,
+      "enemy": "グルモー将軍",
+      "boss": true,
+      "enemyHp": 400,
+      "difficulty": 2,
+      "exp": 150,
+      "coins": 150,
+      "song": "",
+      "lines": [
+        {
+          "speaker": "モコ",
+          "text": "瓶の中、音がいっぱいモー！"
+        },
+        {
+          "speaker": "player",
+          "text": "全部、村の音だ"
+        },
+        {
+          "speaker": "グルモー将軍",
+          "text": "止まれ！　そこまでだ！"
+        },
+        {
+          "speaker": "グルモー将軍",
+          "text": "静寂作戦は、もうすぐ完成だ！"
+        },
+        {
+          "speaker": "player",
+          "text": "音を返してください"
+        },
+        {
+          "speaker": "グルモー将軍",
+          "text": "演奏で勝てば、返してやる！"
+        },
+        {
+          "speaker": "モコ",
+          "text": "主人公、がんばってモー！"
+        }
+      ],
+      "winLines": [
+        {
+          "speaker": "グルモー将軍",
+          "text": "ぐぬぬ……こんな音だったとは……"
+        },
+        {
+          "speaker": "グルモー将軍",
+          "text": "音は、返してやる。持って行け！"
+        },
+        {
+          "speaker": "モコ",
+          "text": "やった！　村の音が戻るモー！"
+        },
+        {
+          "speaker": "player",
+          "text": "ありがとう。……でも、なぜ奪ったの"
+        },
+        {
+          "speaker": "グルモー将軍",
+          "text": "命令だ。黒い影様の命令だ"
+        },
+        {
+          "speaker": "グルモー将軍",
+          "text": "詳しいことは、わからん"
+        },
+        {
+          "speaker": "モコ",
+          "text": "黒い影……だれモー？"
+        },
+        {
+          "speaker": "player",
+          "text": "次の章で、調べよう"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "goal",
+      "title": "地点6 モー村広場",
+      "mapX": 0.94,
+      "mapY": 0.78,
+      "next": -1,
+      "lines": [
+        {
+          "speaker": "モー村長",
+          "text": "鐘の音が戻ったよ！"
+        },
+        {
+          "speaker": "ウシオ",
+          "text": "モー！　声が出るモー！"
+        },
+        {
+          "speaker": "村人",
+          "text": "ありがとう！　旅のお客さん！"
+        },
+        {
+          "speaker": "モコ",
+          "text": "村のみんな、うれしそうモー！"
+        },
+        {
+          "speaker": "player",
+          "text": "よかった"
+        },
+        {
+          "speaker": "モー村長",
+          "text": "次の音は、森の奥だそうだよ"
+        },
+        {
+          "speaker": "モー村長",
+          "text": "子牛たちの声が消えているんだ"
+        },
+        {
+          "speaker": "player",
+          "text": "行こう、モコ"
+        },
+        {
+          "speaker": "モコ",
+          "text": "うん！　次もいっしょモー！"
+        },
+        {
+          "speaker": "黒い影",
+          "text": "任せて……か"
+        }
+      ]
+    }
+  ]
+}

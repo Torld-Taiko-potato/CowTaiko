@@ -67,6 +67,15 @@ void BoxManager::build_board_list() {
         box_locations.push_back(Screens::DAN_SELECT);
         boxes.push_back(std::make_unique<Box>(dan_text, font_size, Screens::DAN_SELECT));
     }
+    // CowTaiko story mode: 1P only, label falls back like the dan board
+    if (!is_2p) {
+        std::string story_text = font_manager.get_text_label("entry_story");
+        if (story_text.empty()) {
+            story_text = "ストーリー";
+        }
+        box_locations.push_back(Screens::STORY);
+        boxes.push_back(std::make_unique<Box>(story_text, font_size, Screens::STORY));
+    }
 
     struct BoardDef {
         Screens screen;
@@ -187,7 +196,7 @@ std::optional<int> BoxManager::box_at(Vec2 world) {
 bool BoxManager::is_disabled(int index) const {
     const Screens location = boxes[index]->location;
     return is_2p && (location == Screens::PRACTICE_SELECT || location == Screens::AI_SELECT ||
-                     location == Screens::BATTLE_SELECT || location == Screens::ONLINE_SELECT);
+                     location == Screens::BATTLE_SELECT || location == Screens::ONLINE_SELECT || location == Screens::STORY);
 }
 
 bool BoxManager::selection_allowed() const {

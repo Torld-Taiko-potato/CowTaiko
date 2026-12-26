@@ -115,6 +115,16 @@ struct CampaignSession {
     int kinotake_next = 0;
 };
 
+struct StoryBattleSession {
+    bool active = false;
+    bool pending_result = false;
+    bool won = false;
+    int node_id = 0;
+    std::string enemy;
+    bool boss = false;
+    int enemy_hp_max = 1;
+};
+
 struct CreditSession {
     int songs_played = 0;
     int songs[2] = {0, 0};               // scored songs this credit, per seat
@@ -152,6 +162,7 @@ struct GlobalData {
     CardSession card;
     EntryResume entry;
     CampaignSession campaign;
+    StoryBattleSession story_battle;
     CreditSession credit;
 };
 

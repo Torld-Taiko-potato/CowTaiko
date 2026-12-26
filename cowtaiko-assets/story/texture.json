@@ -1,0 +1,62 @@
+{
+  "badend_bg": {
+    "x": 0,
+    "y": 0
+  },
+  "calf": {
+    "x": 0,
+    "y": 0
+  },
+  "dialogue_frame": {
+    "x": 0,
+    "y": 0
+  },
+  "enemy_boss": {
+    "x": 0,
+    "y": 0
+  },
+  "enemy_cow": {
+    "x": 0,
+    "y": 0
+  },
+  "hp_fill": {
+    "x": 0,
+    "y": 0
+  },
+  "hp_frame": {
+    "x": 0,
+    "y": 0
+  },
+  "map_bg": {
+    "x": 0,
+    "y": 0
+  },
+  "node_battle": {
+    "x": 0,
+    "y": 0
+  },
+  "node_branch": {
+    "x": 0,
+    "y": 0
+  },
+  "node_clear": {
+    "x": 0,
+    "y": 0
+  },
+  "node_goal": {
+    "x": 0,
+    "y": 0
+  },
+  "node_shop": {
+    "x": 0,
+    "y": 0
+  },
+  "node_talk": {
+    "x": 0,
+    "y": 0
+  },
+  "villager_cow": {
+    "x": 0,
+    "y": 0
+  }
+}

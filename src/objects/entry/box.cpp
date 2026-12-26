@@ -28,6 +28,8 @@ static const char* mode_key(Screens location) {
         return "entry_waiwai";
     case Screens::SETTINGS:
         return "entry_settings";
+    case Screens::STORY:
+        return "entry_story";
     default:
         return "";
     }

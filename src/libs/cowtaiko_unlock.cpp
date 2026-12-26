@@ -364,6 +364,12 @@ namespace cowtaiko {
         return g_player.cow_coins;
     }
 
+    int add_cow_coins(int delta) {
+        g_player.cow_coins = std::max(0, g_player.cow_coins + delta);
+        unlock_save_player_data();
+        return g_player.cow_coins;
+    }
+
     std::string current_title_name() {
         for (const TitleDef& def : g_title_defs) {
             if (def.id == g_player.current_title) {
