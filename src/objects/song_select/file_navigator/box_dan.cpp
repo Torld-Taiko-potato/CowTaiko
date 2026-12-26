@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <string>
 
 #include "../../../libs/file/scores.h"
@@ -45,12 +46,96 @@ static float dan_shrink_font(float font_size) {
     return std::max(font_size - 10.0f * tex.screen_scale, font_size * 0.6f);
 }
 
+void DanBox::load_dan_images() {
+    if (dan_images_tried) {
+        return;
+    }
+    dan_images_tried = true;
+    // load_texture_mipmapped reads through load_file_bytes, which handles
+    // UTF-8 Japanese paths; a missing/undecodable file yields an invalid
+    // texture and the course keeps the skin's text plate.
+    auto load_one = [](const fs::path& p) -> std::optional<Texture> {
+        if (p.empty()) {
+            return std::nullopt;
+        }
+        Texture t = load_texture_mipmapped(p.string().c_str());
+        if (!is_texture_valid(t) || t.width <= 0 || t.height <= 0) {
+            return std::nullopt;
+        }
+        return t;
+    };
+    plate_image = load_one(plate_path);
+    panel_side_image = load_one(panel_side_path);
+    title_plate_image = load_one(title_plate_path);
+    mini_plate_image = load_one(mini_plate_path);
+}
+
+void DanBox::unload_dan_images() {
+    for (auto* img : {&plate_image, &panel_side_image, &title_plate_image, &mini_plate_image}) {
+        if (img->has_value()) {
+            unload_texture(img->value());
+            img->reset();
+        }
+    }
+    dan_images_tried = false;
+}
+
+bool DanBox::draw_dan_plate(Rect rect, float fade) {
+    load_dan_images();
+    if (rect.width <= 0 || rect.height <= 0) {
+        return false;
+    }
+    // The plate area's shape depends on the skin (a tall board on Nijiiro, a
+    // wide banner on Green), so pick the specified image whose aspect is
+    // closest to it: danPlatePath for the board, danMiniPlatePath for the
+    // banner. Contain-fit keeps the artwork undistorted.
+    const float target = rect.width / rect.height;
+    const Texture* best = nullptr;
+    bool best_is_plate = false;
+    float best_score = 0.0f;
+    for (const auto* img : {&plate_image, &mini_plate_image, &title_plate_image}) {
+        if (!img->has_value()) {
+            continue;
+        }
+        const float aspect = static_cast<float>((*img)->width) / static_cast<float>((*img)->height);
+        const float score = std::abs(std::log(aspect / target));
+        if (!best || score < best_score) {
+            best = &img->value();
+            best_is_plate = img == &plate_image;
+            best_score = score;
+        }
+    }
+    if (!best) {
+        return false;
+    }
+    const float scale = std::min(rect.width / best->width, rect.height / best->height);
+    const float dw = best->width * scale;
+    const float dh = best->height * scale;
+    Rect src{0, 0, static_cast<float>(best->width), static_cast<float>(best->height)};
+    Rect dest{rect.x + (rect.width - dw) / 2.0f, rect.y + (rect.height - dh) / 2.0f, dw, dh};
+    draw_texture_pro(*best, src, dest, Vec2{0, 0}, 0, ::fade(Color::WHITE, fade));
+    // The mini/title plate art is a blank board in TaikoNauts (the dan name
+    // is drawn over it as text), unlike danPlatePath which carries its own
+    // lettering. Put the name back on top so it is not covered.
+    if (!best_is_plate && hori_name) {
+        const float max_w = dest.width * 0.9f;
+        const float shrink = hori_name->width > max_w && hori_name->width > 0 ? max_w / hori_name->width : 1.0f;
+        hori_name->draw({.x = dest.x + (dest.width - hori_name->width * shrink) / 2.0f - hori_name->x_offset,
+                         .y = dest.y + (dest.height - hori_name->height * shrink) / 2.0f - hori_name->y_offset,
+                         .x2 = hori_name->width * (shrink - 1.0f),
+                         .y2 = hori_name->height * (shrink - 1.0f),
+                         .fade = fade});
+    }
+    return true;
+}
+
 void DanBox::load_text() {
     if (is_back) {
         text_loaded = true;
         return;
     }
     BaseBox::load_text(); // populates name (vertical) for closed state
+    load_dan_images();
     const SkinInfo* chip_slot = tex.get_skin_config(SC::DAN_SELECT_CHIP_NAME);
     float base_font;
     if (chip_slot && chip_slot->font_size > 0) {
@@ -128,6 +213,7 @@ void DanBox::load_text() {
 }
 
 void DanBox::unload_text() {
+    unload_dan_images();
     BaseBox::unload_text();
     hori_name.reset();
     song_texts.clear();

@@ -27,6 +27,11 @@ struct DanBoxData {
     std::vector<Exam> exams;
     int total_notes = 0;
     std::vector<std::pair<std::string, std::string>> song_titles;
+    // TaikoNauts-style dan.json image fields, resolved beside the json (empty = none)
+    fs::path plate_path;       // danPlatePath
+    fs::path panel_side_path;  // danPanelSidePath
+    fs::path title_plate_path; // danTitlePlatePath
+    fs::path mini_plate_path;  // danMiniPlatePath
 };
 
 class DanNavigator {

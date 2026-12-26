@@ -275,6 +275,27 @@ void register_song_select_lua_bindings(sol::state& lua) {
             int idx = static_cast<int>(j);
             return idx < std::ssize(e.song_gold) ? e.song_gold[idx] : e.song_red[idx];
         },
+        "has_dan_plate",
+        [](DanBox& self) {
+            self.load_dan_images();
+            return self.has_dan_plate();
+        },
+        "draw_dan_plate",
+        [](DanBox& self, float x, float y, float width, float height, float fade) {
+            return self.draw_dan_plate(Rect{x, y, width, height}, fade);
+        },
+        "has_dan_panel_side",
+        [](DanBox& self) {
+            self.load_dan_images();
+            return self.panel_side_image.has_value();
+        },
+        "draw_dan_panel_side",
+        [](DanBox& self, sol::table params) {
+            self.load_dan_images();
+            if (self.panel_side_image.has_value()) {
+                draw_folder_image(*self.panel_side_image, std::move(params));
+            }
+        },
         "exam_caption",
         [](DanBox& self, double i) {
             return exam_border_text(tex, self.exams[static_cast<int>(i)], global_data.config->general.language);

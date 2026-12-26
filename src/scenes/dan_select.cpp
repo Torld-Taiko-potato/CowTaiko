@@ -433,6 +433,34 @@ void DanSelectScreen::draw() {
 
     dan_navigator.draw();
 
+    // TaikoNauts-style dan plate image (danPlatePath etc.): drawn over the
+    // skin's rank-plate frame for the selected course. Courses without a
+    // specified image keep the skin's text plate as-is.
+    if (DanBox* current = dan_navigator.get_current(); current && !current->is_back) {
+        current->load_dan_images();
+        if (current->has_dan_plate()) {
+            TextureObject* frame = nullptr;
+            for (const char* name : {"dan_select/yellow_box/frame", "dan_select/yellow_box/rank_plate",
+                                     "dan_select/yellow_box/gaiden_card"}) {
+                if (tex.has_texture(name)) {
+                    frame = tex.get_texture(name);
+                    if (frame && !frame->x.empty() && !frame->x2.empty() && frame->x2[0] > 0 &&
+                        frame->y2[0] > 0) {
+                        break;
+                    }
+                    frame = nullptr;
+                }
+            }
+            if (frame) {
+                const float fade = current->open_fade ? static_cast<float>(current->open_fade->attribute) : 1.0f;
+                Rect rect{static_cast<float>(frame->x[0]) + tex.draw_offset_x,
+                          static_cast<float>(frame->y[0]) + tex.draw_offset_y, static_cast<float>(frame->x2[0]),
+                          static_cast<float>(frame->y2[0])};
+                current->draw_dan_plate(rect, fade);
+            }
+        }
+    }
+
     // Lumen DonModel rests in the same 200x200 box as song select, so share its slots
     // Dan select is single-player: always place the chara and nameplate on the left (P1) side,
     // even when a lone player is seated as P2. (issue #100 sub-bug 1)

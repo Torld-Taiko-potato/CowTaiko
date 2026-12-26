@@ -191,6 +191,21 @@ void FontManager::load_text_config(const fs::path& skin_root) {
         read_text_entries(roots[i] / "text_config.json", scale);
     }
 
+    // CowTaiko: the ura difficulty card reads just おに, without the (裏)
+    // suffix some skins put in course_name_4. Card label only; the card's
+    // colour/icon and the chip label are untouched.
+    if (auto it = text_entries.find("course_name_4"); it != text_entries.end()) {
+        auto ja = it->second.text.find("ja");
+        if (ja != it->second.text.end()) {
+            for (const char* suffix : {"(裏)", "（裏）"}) {
+                const std::string s = suffix;
+                if (ja->second.size() > s.size() && ja->second.ends_with(s)) {
+                    ja->second.erase(ja->second.size() - s.size());
+                }
+            }
+        }
+    }
+
     skin_config.clear();
     for (unsigned int k = 0; k < static_cast<unsigned int>(SC::OPTIONAL_KEYS); k++) {
         skin_config.try_emplace(static_cast<SC>(k));

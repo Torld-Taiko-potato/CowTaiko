@@ -461,8 +461,58 @@ std::optional<DanBoxData> DanNavigator::load_dan_box_data(const fs::path& json_p
         }
     }
 
+    // TaikoNauts-style image fields: a path beside dan.json (danPlatePath and
+    // friends). An empty/absent field falls back to the conventional file name
+    // in the same folder; a named-but-missing file is reported and ignored.
+    auto dan_image_path = [&](const char* field, const char* conventional) -> fs::path {
+        std::string rel;
+        if (doc.HasMember(field) && doc[field].IsString()) {
+            rel = doc[field].GetString();
+        }
+        const bool named = !rel.empty();
+        if (!named) {
+            rel = conventional;
+        }
+        fs::path p = json_path.parent_path() / fs::path(std::u8string(rel.begin(), rel.end()));
+        std::error_code ec;
+        if (fs::is_regular_file(p, ec)) {
+            return p;
+        }
+        if (named) {
+            spdlog::warn("DanNavigator: {} '{}' not found beside {}", field, rel, json_path.string());
+        }
+        return {};
+    };
+
     DanBoxData d;
     d.json_path = json_path;
+    d.plate_path = dan_image_path("danPlatePath", "Plate.png");
+    d.panel_side_path = dan_image_path("danPanelSidePath", "PanelSide.png");
+    d.title_plate_path = dan_image_path("danTitlePlatePath", "TitlePlate.png");
+    d.mini_plate_path = dan_image_path("danMiniPlatePath", "MiniPlate.png");
+    // Missing mini-plate / panel-side art falls back to the bundled copies
+    // taken from TaikoNauts' T-Style skin (Image/06.DanSelect/MiniPlate.png
+    // and Panel_Side.png; copied, the original skin is untouched). In
+    // TaikoNauts an empty field means the skin's default art, so this also
+    // covers courses that specify neither.
+    auto bundled_dan_image = [](const char* name) -> fs::path {
+        for (const fs::path& root : {fs::path("cowtaiko-assets") / "dan",
+                                     fs::path("..") / "cowtaiko-assets" / "dan",
+                                     fs::path("..") / ".." / "cowtaiko-assets" / "dan"}) {
+            fs::path p = root / name;
+            std::error_code ec;
+            if (fs::is_regular_file(p, ec)) {
+                return p;
+            }
+        }
+        return {};
+    };
+    if (d.mini_plate_path.empty()) {
+        d.mini_plate_path = bundled_dan_image("MiniPlate.png");
+    }
+    if (d.panel_side_path.empty()) {
+        d.panel_side_path = bundled_dan_image("PanelSide.png");
+    }
     d.title = title;
     d.color = color;
     d.rank = rank;
@@ -483,6 +533,10 @@ std::unique_ptr<DanBox> DanNavigator::make_box(const DanBoxData& d) {
     box->gaiden = d.gaiden;
     box->gen3 = d.gen3;
     box->song_titles = d.song_titles;
+    box->plate_path = d.plate_path;
+    box->panel_side_path = d.panel_side_path;
+    box->title_plate_path = d.title_plate_path;
+    box->mini_plate_path = d.mini_plate_path;
     return box;
 }
 

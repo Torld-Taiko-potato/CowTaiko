@@ -19,11 +19,33 @@ public:
     int total_notes = 0;
     std::vector<std::pair<std::string, std::string>> song_titles;
 
+    // TaikoNauts-style dan.json images (paths resolved by DanNavigator)
+    fs::path plate_path;
+    fs::path panel_side_path;
+    fs::path title_plate_path;
+    fs::path mini_plate_path;
+    std::optional<Texture> plate_image;
+    std::optional<Texture> panel_side_image;
+    std::optional<Texture> title_plate_image;
+    std::optional<Texture> mini_plate_image;
+    bool dan_images_tried = false;
+
+    void load_dan_images();
+    void unload_dan_images();
+    bool has_dan_plate() const {
+        return plate_image.has_value() || mini_plate_image.has_value() || title_plate_image.has_value();
+    }
+    // Draws the plate image whose aspect best fits `rect`, contain-fitted and
+    // centred. Returns false when the course has no plate image.
+    bool draw_dan_plate(Rect rect, float fade);
+
     std::unique_ptr<OutlinedText> hori_name;
     std::vector<std::pair<std::unique_ptr<OutlinedText>, std::unique_ptr<OutlinedText>>> song_texts;
 
     DanBox(const fs::path& path, const std::string& title, int color, const std::vector<DanSongEntry>& songs,
            const std::vector<Exam>& exams, int total_notes);
+
+    ~DanBox() override { unload_dan_images(); }
 
     void load_text() override;
     void unload_text() override;
