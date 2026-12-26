@@ -202,5 +202,45 @@
   "dialogue_bg_ch2_garden": {
     "x": 0,
     "y": 0
+  },
+  "map_bg_ch3": {
+    "x": 0,
+    "y": 0
+  },
+  "dialogue_bg_ch3": {
+    "x": 0,
+    "y": 0
+  },
+  "map_bg_ch4": {
+    "x": 0,
+    "y": 0
+  },
+  "dialogue_bg_ch4": {
+    "x": 0,
+    "y": 0
+  },
+  "map_bg_ch5": {
+    "x": 0,
+    "y": 0
+  },
+  "dialogue_bg_ch5": {
+    "x": 0,
+    "y": 0
+  },
+  "map_bg_final": {
+    "x": 0,
+    "y": 0
+  },
+  "dialogue_bg_final": {
+    "x": 0,
+    "y": 0
+  },
+  "enemy_bassuru": {
+    "x": 0,
+    "y": 0
+  },
+  "enemy_mute": {
+    "x": 0,
+    "y": 0
   }
 }

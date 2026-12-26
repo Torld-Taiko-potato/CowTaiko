@@ -169,6 +169,8 @@ namespace cowtaiko::story {
                         node.win_type = json_string(win_it2->value, "type", node.win_type);
                         node.win_max_miss = json_int(win_it2->value, "maxMiss", node.win_max_miss);
                         node.win_min_good = json_int(win_it2->value, "minGood", node.win_min_good);
+                        node.win_max_ok = json_int(win_it2->value, "maxOk", node.win_max_ok);
+                        node.win_min_roll = json_int(win_it2->value, "minRoll", node.win_min_roll);
                         node.win_label = json_string(win_it2->value, "label");
                     }
                     node.exp_reward = json_int(value, "exp", 30);
@@ -395,6 +397,7 @@ namespace cowtaiko::story {
             out.charm = std::max(0, json_int(doc, "charm", 0));
             out.lose_streak = std::max(0, json_int(doc, "loseStreak", 0));
             out.chapter_cleared = json_bool(doc, "chapterCleared", false);
+            out.final_reset = json_bool(doc, "finalReset", false);
             auto read_ints = [&](const char* key, std::vector<int>& values) {
                 auto it = doc.FindMember(key);
                 if (it != doc.MemberEnd() && it->value.IsArray()) {
@@ -496,6 +499,7 @@ namespace cowtaiko::story {
         doc.AddMember("charm", g_save.charm, alloc);
         doc.AddMember("loseStreak", g_save.lose_streak, alloc);
         doc.AddMember("chapterCleared", g_save.chapter_cleared, alloc);
+        doc.AddMember("finalReset", g_save.final_reset, alloc);
         rapidjson::Value bad(rapidjson::kArrayType);
         for (const int number : g_save.bad_ends) {
             bad.PushBack(number, alloc);
@@ -616,6 +620,16 @@ namespace cowtaiko::story {
                                      : node.win_max_miss / std::max(1, difficulty_multiplier);
     }
 
+    int effective_win_max_ok(const Node& node, int difficulty_multiplier) {
+        return node.win_max_ok < 0 ? -1
+                                   : node.win_max_ok / std::max(1, difficulty_multiplier);
+    }
+
+    int effective_win_min_roll(const Node& node, int difficulty_multiplier) {
+        return node.win_min_roll < 0 ? -1
+                                     : node.win_min_roll * std::max(1, difficulty_multiplier);
+    }
+
     std::string win_condition_label(const Node& node, int difficulty_multiplier) {
         if (!node.win_label.empty() && difficulty_multiplier <= 1) {
             return node.win_label;
@@ -628,6 +642,20 @@ namespace cowtaiko::story {
         }
         if (node.win_type == "hp_good" && node.win_min_good >= 0) {
             return "敵のHPを0にして、良を" + std::to_string(effective_win_min_good(node, difficulty_multiplier)) + "個以上出して完奏！";
+        }
+        if (node.win_type == "exam") {
+            // Combined boss exam: every set limit must hold at song end
+            // (maxOk / maxMiss / minRoll / minGood in story.json).
+            std::string label;
+            auto add = [&](const std::string& part) {
+                if (!label.empty()) label += "・";
+                label += part;
+            };
+            if (node.win_max_ok >= 0) add("可" + std::to_string(effective_win_max_ok(node, difficulty_multiplier)) + "以下");
+            if (node.win_max_miss >= 0) add("不可" + std::to_string(effective_win_max_miss(node, difficulty_multiplier)) + "以下");
+            if (node.win_min_roll >= 0) add("連打" + std::to_string(effective_win_min_roll(node, difficulty_multiplier)) + "打以上");
+            if (node.win_min_good >= 0) add("良" + std::to_string(effective_win_min_good(node, difficulty_multiplier)) + "個以上");
+            return label + "で完奏！";
         }
         if (node.win_type == "hp_miss" && node.win_max_miss >= 0) {
             return "敵のHPを0にして、不可" + std::to_string(effective_win_max_miss(node, difficulty_multiplier)) + "以下で完奏！";

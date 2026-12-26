@@ -85,11 +85,28 @@ namespace {
     }
 
     std::string map_background(int chapter) {
-        return chapter == 2 ? "story/map_bg_ch2" : "story/map_bg";
+        switch (chapter) {
+        case 2: return "story/map_bg_ch2";
+        case 3: return "story/map_bg_ch3";
+        case 4: return "story/map_bg_ch4";
+        case 5: return "story/map_bg_ch5";
+        case 6: return "story/map_bg_final";
+        default: return "story/map_bg";
+        }
     }
 
     std::string scene_background(const story_data::Node* node) {
-        if (!node || node->chapter != 2) {
+        if (!node) {
+            return "story/dialogue_bg";
+        }
+        switch (node->chapter) {
+        case 3: return "story/dialogue_bg_ch3";
+        case 4: return "story/dialogue_bg_ch4";
+        case 5: return "story/dialogue_bg_ch5";
+        case 6: return "story/dialogue_bg_final";
+        default: break;
+        }
+        if (node->chapter != 2) {
             return "story/dialogue_bg";
         }
         if (node->title.find("保育園") != std::string::npos ||
@@ -310,6 +327,20 @@ void StoryScreen::advance_to(int next_id) {
         std::find(save.visited_nodes.begin(), save.visited_nodes.end(), active_node) ==
             save.visited_nodes.end()) {
         save.visited_nodes.push_back(active_node);
+    }
+    if (!replaying && from && from->id == 55) { // final chapter: data-reset dialogue
+        // Final boss stage 2 win -> fake data reset staging: progress
+        // looks wiped back to the prologue (level/items/clears are kept
+        // underneath). Picking the prologue then advances to stage 3.
+        save.final_reset = true;
+        save.chapter = 1;
+        save.node = -1;
+        selected_node = -1;
+        active_node = NO_NODE;
+        message = "データがリセットされた……？";
+        state = State::Map;
+        story_data::store_save();
+        return;
     }
     if (replaying) {
         // Revisiting a cleared stage: back to the map, progress untouched.
@@ -585,6 +616,16 @@ std::optional<Screens> StoryScreen::start_battle(const story_data::Node& node) {
 
 void StoryScreen::enter_node() {
     active_node = selected_node != NO_NODE ? selected_node : story_data::save().node;
+    if (active_node == -1 && story_data::save().final_reset) {
+        // After the fake reset, picking the prologue advances the
+        // story to final boss stage 3 instead of replaying it.
+        story_data::save().final_reset = false;
+        story_data::save().chapter = 6;
+        story_data::save().node = 56;
+        selected_node = 56;
+        active_node = 56;
+        story_data::store_save();
+    }
     replaying = active_node != story_data::save().node ||
                 (story_data::save().chapter_cleared &&
                  story_data::chapter().find(active_node) &&
@@ -984,6 +1025,12 @@ void StoryScreen::draw_dialogue() {
         portrait = "story/villager_cow";
     } else if (line.speaker == "グルモー将軍") {
         portrait = "story/enemy_boss";
+    } else if (line.speaker == "バッスル参謀") {
+        portrait = "story/enemy_bassuru";
+    } else if (line.speaker == "ミュート伯爵") {
+        portrait = "story/enemy_mute";
+    } else if (line.speaker == "影の主人公") {
+        portrait = "story/enemy_shadow";
     } else if (line.speaker == "ムート" || line.speaker == "兵士") {
         portrait = "story/enemy_cow";
     } else if (line.speaker == "黒い影") {
@@ -1029,6 +1076,8 @@ void StoryScreen::draw_battle_intro() {
         draw_image("story/enemy_shadow", 930, 126, 320, 400); // padded art, see draw_dialogue
     } else {
         draw_image(node->enemy == "ノイズ子爵" ? "story/enemy_noise"
+                   : node->enemy.rfind("バッスル参謀", 0) == 0 ? "story/enemy_bassuru"
+                   : node->enemy == "ミュート伯爵" ? "story/enemy_mute"
                    : node->boss ? "story/enemy_boss" : "story/enemy_cow",
                    946, 148, 288, 360);
     }
@@ -1171,7 +1220,7 @@ void StoryScreen::draw_cleared() {
     const story_data::Node* goal = story_data::chapter().find(cleared_node);
     const int cleared = goal ? (goal->clear_chapter > 0 ? goal->clear_chapter : goal->chapter) : 1;
     draw_background(map_background(cleared), "story/map_bg");
-    draw_story_text("第" + std::to_string(cleared) + "章クリア！", 0, 96, 56, Color::WHITE, true);
+    draw_story_text(cleared >= 6 ? "最終章クリア！" : "第" + std::to_string(cleared) + "章クリア！", 0, 96, 56, Color::WHITE, true);
     draw_story_text(goal && !goal->clear_text.empty() ? goal->clear_text
                                                      : "奪われた朝の音は、村に戻った。",
                     0, 168, 30, Color::WHITE, true);
@@ -1247,8 +1296,13 @@ BattleGameScreen::Setup StoryGameScreen::battle_setup() const {
     // orbs, and nothing is submitted.
     setup.skill_slots = {0, 1, 2};
     setup.moves = 3;
-    setup.story_enemy = global_data.story_battle.enemy == "黒い影" ? "enemy_shadow"
+    setup.story_enemy = global_data.story_battle.enemy == "黒い影" ||
+                                global_data.story_battle.enemy == "影の主人公"
+                            ? "enemy_shadow"
                         : global_data.story_battle.enemy == "ノイズ子爵" ? "enemy_noise"
+                        : global_data.story_battle.enemy.rfind("バッスル参謀", 0) == 0
+                            ? "enemy_bassuru"
+                        : global_data.story_battle.enemy == "ミュート伯爵" ? "enemy_mute"
                         : global_data.story_battle.boss ? "enemy_boss" : "enemy_cow";
     return setup;
 }
@@ -1259,6 +1313,8 @@ void StoryGameScreen::on_battle_note(const Note& note, Judgments judgment) {
     }
     if (judgment == Judgments::GOOD) {
         ++good_count;
+    } else if (judgment == Judgments::OK) {
+        ++ok_count;
     } else if (judgment == Judgments::BAD) {
         ++miss_count;
     }
@@ -1293,6 +1349,7 @@ void StoryGameScreen::on_battle_note(const Note& note, Judgments judgment) {
 void StoryGameScreen::initialize_chart(const fs::path& song) {
     ended = false;
     good_count = 0;
+    ok_count = 0;
     miss_count = 0;
     prev_boss_hp = -1;
     BattleGameScreen::initialize_chart(song);
@@ -1340,6 +1397,16 @@ std::optional<Screens> StoryGameScreen::update() {
             } else if (node->win_type == "hp_miss") {
                 won = won && miss_count <= story_data::effective_win_max_miss(
                                    *node, global_data.story_battle.difficulty_multiplier);
+            } else if (node->win_type == "exam") {
+                // Combined boss exam (chapter 3+): every set limit must
+                // hold; enemy HP does not decide it.
+                const int mult = global_data.story_battle.difficulty_multiplier;
+                const int roll_count = players.empty() ? 0 : players[0]->get_result_score().total_drumroll;
+                won = true;
+                if (node->win_max_ok >= 0) won = won && ok_count <= story_data::effective_win_max_ok(*node, mult);
+                if (node->win_max_miss >= 0) won = won && miss_count <= story_data::effective_win_max_miss(*node, mult);
+                if (node->win_min_roll >= 0) won = won && roll_count >= story_data::effective_win_min_roll(*node, mult);
+                if (node->win_min_good >= 0) won = won && good_count >= story_data::effective_win_min_good(*node, mult);
             }
         }
         global_data.story_battle.won = won;
@@ -1381,6 +1448,12 @@ void StoryGameScreen::draw_battle_hud() {
         if (node->win_type == "good" || node->win_type == "hp_good") {
             cond += "（良 " + std::to_string(good_count) + " / " + std::to_string(story_data::effective_win_min_good(
                                *node, global_data.story_battle.difficulty_multiplier)) + "）";
+        } else if (node->win_type == "exam") {
+            const int mult = global_data.story_battle.difficulty_multiplier;
+            const int roll_count = players.empty() ? 0 : players[0]->get_result_score().total_drumroll;
+            cond += "（可" + std::to_string(ok_count) + " 不可" + std::to_string(miss_count) +
+                    " 連打" + std::to_string(roll_count) + "）";
+            (void)mult;
         }
         draw_story_text(cond, 545, 52, 22, Color(255, 240, 180, 255));
     }

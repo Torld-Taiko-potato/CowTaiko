@@ -61,7 +61,9 @@ namespace cowtaiko::story {
         // "hp"; bosses are given a separate condition in the data.
         std::string win_type = "hp";
         int win_max_miss = -1;
-        int win_min_good = -1; // "good" / "hp_good": GOOD judgments needed
+        int win_min_good = -1; // "good" / "hp_good" / "exam": GOOD judgments needed
+        int win_max_ok = -1;   // "exam": OK judgments allowed
+        int win_min_roll = -1; // "exam": drumroll hits needed
         std::string win_label;
         bool scripted_lose = false; // prologue: scripted loss, unless its hidden HP is drained (special ending)
         int exp_reward = 30;
@@ -111,6 +113,7 @@ namespace cowtaiko::story {
         bool chapter_cleared = false; // latest chapter cleared
         std::vector<int> cleared_chapters;
         std::vector<int> visited_nodes; // for converging branch routes
+        bool final_reset = false; // final boss stage 2: fake data reset; picking the prologue advances to stage 3
     };
 
     // Loads cowtaiko/story.json when present, otherwise the built-in chapter.
@@ -145,6 +148,8 @@ namespace cowtaiko::story {
     // egg x2): GOOD needed scales up, the miss allowance scales down.
     int effective_win_min_good(const Node& node, int difficulty_multiplier);
     int effective_win_max_miss(const Node& node, int difficulty_multiplier);
+    int effective_win_max_ok(const Node& node, int difficulty_multiplier);
+    int effective_win_min_roll(const Node& node, int difficulty_multiplier);
     // Panel text for a battle node's win condition (win_label wins at x1).
     std::string win_condition_label(const Node& node, int difficulty_multiplier = 1);
 

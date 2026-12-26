@@ -64,6 +64,42 @@
           "chapter": 2
         }
       ]
+    },
+    {
+      "song": "HOT LIMIT",
+      "conditions": [
+        {
+          "type": "story",
+          "chapter": 3
+        }
+      ]
+    },
+    {
+      "song": "B.B.K.K.B.K.K. (USAO Remix)",
+      "conditions": [
+        {
+          "type": "story",
+          "chapter": 4
+        }
+      ]
+    },
+    {
+      "song": "HYPERNOVA",
+      "conditions": [
+        {
+          "type": "story",
+          "chapter": 5
+        }
+      ]
+    },
+    {
+      "song": "MEGALOVANIA (Camellia Remix)",
+      "conditions": [
+        {
+          "type": "story",
+          "chapter": 6
+        }
+      ]
     }
   ],
   "titles": [

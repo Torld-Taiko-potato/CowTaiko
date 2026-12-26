@@ -94,6 +94,7 @@ class StoryGameScreen : public BattleGameScreen {
 private:
     bool ended = false;
     int good_count = 0;
+    int ok_count = 0;
     int miss_count = 0;
     int prev_boss_hp = -1;
     double last_hit_se_ms = 0;

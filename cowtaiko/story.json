@@ -830,7 +830,7 @@
           "title": "地点6 子牛保育園",
           "mapX": 0.95,
           "mapY": 0.55,
-          "next": -1,
+          "next": 20,
           "clearChapter": 2,
           "unlockSong": "Run! Dance! Run!",
           "clearText": "子牛たちの声は、保育園に戻った。",
@@ -864,6 +864,1329 @@
               "text": "うん！　草まんじゅうも買うモー！"
             }
           ]
+        }
+      ]
+    },
+    {
+      "chapter": 3,
+      "title": "第3章　消えた汽笛の港",
+      "nodes": [
+        {
+          "id": 20,
+          "type": "battle",
+          "title": "地点1 ミルクポートの桟橋",
+          "mapX": 0.08,
+          "mapY": 0.82,
+          "next": 21,
+          "enemy": "汽笛番兵",
+          "enemyHp": 320,
+          "difficulty": 2,
+          "exp": 100,
+          "coins": 80,
+          "song": "cowtaiko/story-songs/Umi no Koe/Umi no Koe.tja",
+          "winCondition": {
+            "type": "hp"
+          },
+          "lines": [
+            {
+              "speaker": "キール爺",
+              "text": "汽笛がないと、船は出られん"
+            },
+            {
+              "speaker": "player",
+              "text": "汽笛も奪われたドンか"
+            },
+            {
+              "speaker": "キール爺",
+              "text": "ああ。倉庫に瓶詰めされてな"
+            },
+            {
+              "speaker": "モコ",
+              "text": "船に乗りたいモー！"
+            },
+            {
+              "speaker": "兵士",
+              "text": "港の音は渡さんぞ！"
+            },
+            {
+              "speaker": "player",
+              "text": "取り戻すドン！"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "モコ",
+              "text": "ロープの音が戻ったモー！"
+            },
+            {
+              "speaker": "キール爺",
+              "text": "小屋で話を聞いておくれ"
+            },
+            {
+              "speaker": "player",
+              "text": "行くドン！"
+            }
+          ]
+        },
+        {
+          "id": 21,
+          "type": "dialogue",
+          "title": "地点2 船大工小屋",
+          "mapX": 0.24,
+          "mapY": 0.66,
+          "next": 22,
+          "lines": [
+            {
+              "speaker": "キール爺",
+              "text": "汽笛の瓶は倉庫にある"
+            },
+            {
+              "speaker": "キール爺",
+              "text": "灯台の鐘も奪われておる"
+            },
+            {
+              "speaker": "player",
+              "text": "灯台から行くドン！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "鐘の音、聞きたいモー"
+            },
+            {
+              "speaker": "キール爺",
+              "text": "港の店も使っておくれ"
+            }
+          ]
+        },
+        {
+          "id": 22,
+          "type": "shop",
+          "title": "港の店",
+          "mapX": 0.36,
+          "mapY": 0.82,
+          "next": 23
+        },
+        {
+          "id": 23,
+          "type": "battle",
+          "title": "地点3 灯台の麓",
+          "mapX": 0.5,
+          "mapY": 0.62,
+          "next": 24,
+          "enemy": "灯台番兵",
+          "enemyHp": 450,
+          "difficulty": 2,
+          "exp": 140,
+          "coins": 120,
+          "song": "cowtaiko/story-songs/Naminori Johnny/Naminori Johnny.tja",
+          "winCondition": {
+            "type": "hp"
+          },
+          "lines": [
+            {
+              "speaker": "テル",
+              "text": "鐘が鳴らないの"
+            },
+            {
+              "speaker": "テル",
+              "text": "灯台の音も、奪われたのよ"
+            },
+            {
+              "speaker": "モコ",
+              "text": "鐘を取り戻そうモー！"
+            },
+            {
+              "speaker": "兵士",
+              "text": "灯台の音は渡さん！"
+            },
+            {
+              "speaker": "player",
+              "text": "任せるドン！"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "テル",
+              "text": "鐘の音が、少し戻ったわ"
+            },
+            {
+              "speaker": "モコ",
+              "text": "壁に字があるモー！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "主人公と同じ名前モー！"
+            },
+            {
+              "speaker": "player",
+              "text": "ぼくと同じ……ドン？"
+            },
+            {
+              "speaker": "テル",
+              "text": "古い字よ。昔の人かしら"
+            },
+            {
+              "speaker": "player",
+              "text": "分からないドン。先に行くドン！"
+            }
+          ]
+        },
+        {
+          "id": 24,
+          "type": "battle",
+          "title": "地点4 汽笛倉庫",
+          "mapX": 0.68,
+          "mapY": 0.78,
+          "next": 25,
+          "enemy": "バッスル参謀（前哨戦）",
+          "enemyHp": 500,
+          "difficulty": 2,
+          "exp": 150,
+          "coins": 130,
+          "song": "cowtaiko/story-songs/Natsu Iro/Natsu Iro.tja",
+          "winCondition": {
+            "type": "hp"
+          },
+          "lines": [
+            {
+              "speaker": "バッスル参謀",
+              "text": "汽笛は俺が吹く！"
+            },
+            {
+              "speaker": "バッスル参謀",
+              "text": "音も筋肉も、でかいほどいい！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "汽笛を返してモー！"
+            },
+            {
+              "speaker": "player",
+              "text": "演奏で勝負ドン！"
+            },
+            {
+              "speaker": "バッスル参謀",
+              "text": "よし！　腕試しだ！"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "バッスル参謀",
+              "text": "やるな！　だが本気はこれからだ！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "広場で待ってるモー！"
+            },
+            {
+              "speaker": "player",
+              "text": "行くドン、モコ！"
+            }
+          ]
+        },
+        {
+          "id": 25,
+          "type": "battle",
+          "title": "地点5 港の広場",
+          "mapX": 0.84,
+          "mapY": 0.64,
+          "next": 26,
+          "enemy": "バッスル参謀",
+          "enemyHp": 750,
+          "difficulty": 3,
+          "exp": 250,
+          "coins": 250,
+          "song": "cowtaiko/story-songs/HOT LIMIT/HOT LIMIT.tja",
+          "winCondition": {
+            "type": "exam",
+            "maxOk": 100
+          },
+          "lines": [
+            {
+              "speaker": "バッスル参謀",
+              "text": "俺の筋肉の音を聞け！"
+            },
+            {
+              "speaker": "player",
+              "text": "汽笛はみんなのものドン！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "船を出してモー！"
+            },
+            {
+              "speaker": "バッスル参謀",
+              "text": "演奏で勝てば、返してやる！"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "バッスル参謀",
+              "text": "プー！　汽笛が戻ったぞ！"
+            },
+            {
+              "speaker": "キール爺",
+              "text": "船が出られる！　ありがとう！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "やった！　砂漠へ行けるモー！"
+            },
+            {
+              "speaker": "バッスル参謀",
+              "text": "黒い影様の命令だったんだ……"
+            }
+          ],
+          "boss": true
+        },
+        {
+          "id": 26,
+          "type": "goal",
+          "title": "地点6 港の広場",
+          "mapX": 0.95,
+          "mapY": 0.8,
+          "next": 30,
+          "lines": [
+            {
+              "speaker": "キール爺",
+              "text": "船が出られるぞ！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "海の音、気持ちいいモー！"
+            },
+            {
+              "speaker": "player",
+              "text": "やったドン！"
+            },
+            {
+              "speaker": "キール爺",
+              "text": "砂漠の港まで送ろう"
+            },
+            {
+              "speaker": "player",
+              "text": "行くドン、モコ！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "うん！　船だモー！"
+            }
+          ],
+          "clearChapter": 3,
+          "unlockSong": "HOT LIMIT",
+          "clearText": "港の汽笛は、ミルクポートに戻った。"
+        }
+      ]
+    },
+    {
+      "chapter": 4,
+      "title": "第4章　無音遺跡と古い太鼓",
+      "nodes": [
+        {
+          "id": 30,
+          "type": "battle",
+          "title": "地点1 砂漠の入口",
+          "mapX": 0.08,
+          "mapY": 0.82,
+          "next": 31,
+          "enemy": "砂漠の静寂兵士",
+          "enemyHp": 480,
+          "difficulty": 3,
+          "exp": 160,
+          "coins": 140,
+          "song": "cowtaiko/story-songs/Tsugaru Kaikyou Fuyugeshiki/Tsugaru Kaikyou Fuyugeshiki.tja",
+          "winCondition": {
+            "type": "hp"
+          },
+          "lines": [
+            {
+              "speaker": "サラ",
+              "text": "遺跡までは、歩いて行くわよ"
+            },
+            {
+              "speaker": "モコ",
+              "text": "暑いモー……静かモー……"
+            },
+            {
+              "speaker": "player",
+              "text": "太鼓の音を聞かせるドン！"
+            },
+            {
+              "speaker": "兵士",
+              "text": "砂漠の静寂を乱すな！"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "モコ",
+              "text": "風の音が戻ったモー！"
+            },
+            {
+              "speaker": "サラ",
+              "text": "オアシスで休んでいきましょう"
+            },
+            {
+              "speaker": "player",
+              "text": "ありがとうドン！"
+            }
+          ]
+        },
+        {
+          "id": 31,
+          "type": "battle",
+          "title": "地点2 オアシスの休憩所",
+          "mapX": 0.26,
+          "mapY": 0.64,
+          "next": 32,
+          "enemy": "オアシス番兵",
+          "enemyHp": 520,
+          "difficulty": 3,
+          "exp": 170,
+          "coins": 150,
+          "song": "cowtaiko/story-songs/A Cruel Angels Thesis/A Cruel Angels Thesis New Audio.tja",
+          "winCondition": {
+            "type": "hp"
+          },
+          "lines": [
+            {
+              "speaker": "サラ",
+              "text": "古い太鼓は世界をつなぐそうよ"
+            },
+            {
+              "speaker": "player",
+              "text": "世界をつなぐ太鼓……ドン？"
+            },
+            {
+              "speaker": "モコ",
+              "text": "ぼくたち、つながってるモー？"
+            },
+            {
+              "speaker": "兵士",
+              "text": "オアシスの音は渡さん！"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "モコ",
+              "text": "池の音が戻ったモー！"
+            },
+            {
+              "speaker": "サラ",
+              "text": "遺跡はもうすぐよ"
+            },
+            {
+              "speaker": "player",
+              "text": "行くドン！"
+            }
+          ]
+        },
+        {
+          "id": 32,
+          "type": "shop",
+          "title": "砂漠の店",
+          "mapX": 0.4,
+          "mapY": 0.82,
+          "next": 33
+        },
+        {
+          "id": 33,
+          "type": "battle",
+          "title": "地点3 無音遺跡の入口",
+          "mapX": 0.54,
+          "mapY": 0.62,
+          "next": 34,
+          "enemy": "伯爵の従者",
+          "enemyHp": 600,
+          "difficulty": 3,
+          "exp": 190,
+          "coins": 170,
+          "song": "cowtaiko/story-songs/Gurenge/Gurenge.tja",
+          "winCondition": {
+            "type": "hp"
+          },
+          "lines": [
+            {
+              "speaker": "ミュート伯爵",
+              "text": "ここは静かな場所です"
+            },
+            {
+              "speaker": "player",
+              "text": "音を取り戻しに来たドン！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "ぼくたち、悪くないモー！"
+            },
+            {
+              "speaker": "ミュート伯爵",
+              "text": "では試練を受けてください"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "ミュート伯爵",
+              "text": "よくできました"
+            },
+            {
+              "speaker": "ミュート伯爵",
+              "text": "壁画の間へどうぞ"
+            },
+            {
+              "speaker": "モコ",
+              "text": "敵じゃないモー？"
+            },
+            {
+              "speaker": "player",
+              "text": "守る人みたいドンね"
+            }
+          ]
+        },
+        {
+          "id": 34,
+          "type": "dialogue",
+          "title": "地点4 壁画の間",
+          "mapX": 0.7,
+          "mapY": 0.78,
+          "next": 35,
+          "lines": [
+            {
+              "speaker": "サラ",
+              "text": "旅人と子牛の壁画だわ"
+            },
+            {
+              "speaker": "モコ",
+              "text": "子牛もいるモー！"
+            },
+            {
+              "speaker": "player",
+              "text": "太鼓の模様が、同じドン……"
+            },
+            {
+              "speaker": "ミュート伯爵",
+              "text": "別の世界から来たのかも"
+            },
+            {
+              "speaker": "player",
+              "text": "別の世界……ドン？"
+            },
+            {
+              "speaker": "モコ",
+              "text": "ぼくも壁にいるモー？"
+            },
+            {
+              "speaker": "ミュート伯爵",
+              "text": "奥に試練の間があります"
+            },
+            {
+              "speaker": "player",
+              "text": "行くドン、モコ！"
+            }
+          ]
+        },
+        {
+          "id": 35,
+          "type": "battle",
+          "title": "地点5 遺跡の奥",
+          "mapX": 0.85,
+          "mapY": 0.62,
+          "next": 36,
+          "enemy": "ミュート伯爵",
+          "enemyHp": 950,
+          "difficulty": 3,
+          "exp": 320,
+          "coins": 350,
+          "song": "cowtaiko/story-songs/BBKKBKK/B.B.K.K.B.K.K.(USAO Remix Game Edition).tja",
+          "winCondition": {
+            "type": "exam",
+            "maxOk": 90,
+            "maxMiss": 20
+          },
+          "lines": [
+            {
+              "speaker": "ミュート伯爵",
+              "text": "この鐘は、遺跡の音です"
+            },
+            {
+              "speaker": "player",
+              "text": "村の音と一緒に戻すドン！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "鐘を返してモー！"
+            },
+            {
+              "speaker": "ミュート伯爵",
+              "text": "演奏で示してください"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "ミュート伯爵",
+              "text": "静かな舞踏でした……"
+            },
+            {
+              "speaker": "ミュート伯爵",
+              "text": "黒い影様は、太鼓を怖がっています"
+            },
+            {
+              "speaker": "player",
+              "text": "太鼓を怖がっている……ドン？"
+            },
+            {
+              "speaker": "ミュート伯爵",
+              "text": "鍵をお渡しします"
+            }
+          ],
+          "boss": true
+        },
+        {
+          "id": 36,
+          "type": "goal",
+          "title": "地点6 遺跡の奥",
+          "mapX": 0.95,
+          "mapY": 0.8,
+          "next": 40,
+          "lines": [
+            {
+              "speaker": "ミュート伯爵",
+              "text": "空の牛鈴です。橋が開きます"
+            },
+            {
+              "speaker": "モコ",
+              "text": "空の牧場だモー！"
+            },
+            {
+              "speaker": "player",
+              "text": "やったドン！"
+            },
+            {
+              "speaker": "サラ",
+              "text": "気をつけて行ってらっしゃい"
+            },
+            {
+              "speaker": "player",
+              "text": "行くドン、モコ！"
+            }
+          ],
+          "clearChapter": 4,
+          "unlockSong": "B.B.K.K.B.K.K. (USAO Remix)",
+          "clearText": "遺跡の鐘の音は、砂漠に戻った。"
+        }
+      ]
+    },
+    {
+      "chapter": 5,
+      "title": "第5章　天空牧場の軍団本部",
+      "nodes": [
+        {
+          "id": 40,
+          "type": "battle",
+          "title": "地点1 天空への橋",
+          "mapX": 0.08,
+          "mapY": 0.82,
+          "next": 41,
+          "enemy": "空の番兵",
+          "enemyHp": 700,
+          "difficulty": 3,
+          "exp": 220,
+          "coins": 200,
+          "song": "cowtaiko/story-songs/Senbonzakura/Senbonzakura.tja",
+          "winCondition": {
+            "type": "hp"
+          },
+          "lines": [
+            {
+              "speaker": "モコ",
+              "text": "空の牧場だモー！　高いモー！"
+            },
+            {
+              "speaker": "player",
+              "text": "橋の音を戻すドン！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "怖いけど、行くモー！"
+            },
+            {
+              "speaker": "兵士",
+              "text": "ここは通さんぞ！"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "モコ",
+              "text": "橋が安定したモー！"
+            },
+            {
+              "speaker": "player",
+              "text": "よし、要塞へ行くドン！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "空は気持ちいいモー！"
+            }
+          ]
+        },
+        {
+          "id": 41,
+          "type": "battle",
+          "title": "地点2 軍団要塞の門前",
+          "mapX": 0.26,
+          "mapY": 0.64,
+          "next": 42,
+          "enemy": "グルモー将軍（再戦）",
+          "enemyHp": 850,
+          "difficulty": 3,
+          "exp": 280,
+          "coins": 280,
+          "song": "cowtaiko/story-songs/Charles/Charles.tja",
+          "winCondition": {
+            "type": "hp"
+          },
+          "lines": [
+            {
+              "speaker": "グルモー将軍",
+              "text": "止まれ！　ここから先は軍団だ！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "将軍、音が好きだよねモー？"
+            },
+            {
+              "speaker": "グルモー将軍",
+              "text": "静寂作戦は、もうすぐ完成だ！"
+            },
+            {
+              "speaker": "player",
+              "text": "音は返してもらうドン！"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "グルモー将軍",
+              "text": "ぐぬぬ……また負けたか……"
+            },
+            {
+              "speaker": "グルモー将軍",
+              "text": "黒い影様は……お前に似ている"
+            },
+            {
+              "speaker": "player",
+              "text": "ぼくに似ている……ドン？"
+            },
+            {
+              "speaker": "グルモー将軍",
+              "text": "詳しくは分からん。奥へ行け"
+            }
+          ]
+        },
+        {
+          "id": 42,
+          "type": "battle",
+          "title": "地点3 要塞の回廊",
+          "mapX": 0.44,
+          "mapY": 0.8,
+          "next": 43,
+          "enemy": "バッスル参謀（再戦）",
+          "enemyHp": 900,
+          "difficulty": 3,
+          "exp": 300,
+          "coins": 300,
+          "song": "cowtaiko/story-songs/Melt/Melt.tja",
+          "winCondition": {
+            "type": "hp"
+          },
+          "lines": [
+            {
+              "speaker": "モコ",
+              "text": "この瓶、ぼくの声じゃないモー"
+            },
+            {
+              "speaker": "player",
+              "text": "誰かの相棒の声ドンね"
+            },
+            {
+              "speaker": "モコ",
+              "text": "だれの声モー？"
+            },
+            {
+              "speaker": "バッスル参謀",
+              "text": "俺が止める！　筋肉でな！"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "バッスル参謀",
+              "text": "影様も、苦しそうだったんだ……"
+            },
+            {
+              "speaker": "モコ",
+              "text": "苦しいモー？"
+            },
+            {
+              "speaker": "player",
+              "text": "奥で聞くドン！"
+            }
+          ]
+        },
+        {
+          "id": 43,
+          "type": "shop",
+          "title": "要塞の店",
+          "mapX": 0.58,
+          "mapY": 0.62,
+          "next": 44
+        },
+        {
+          "id": 44,
+          "type": "battle",
+          "title": "地点4 黒い影との対面",
+          "mapX": 0.72,
+          "mapY": 0.8,
+          "next": 45,
+          "enemy": "黒い影",
+          "enemyHp": 1100,
+          "difficulty": 4,
+          "exp": 350,
+          "coins": 350,
+          "song": "cowtaiko/story-songs/HYPERNOVA/HYPERNOVA.tja",
+          "winCondition": {
+            "type": "exam",
+            "maxMiss": 18,
+            "minRoll": 120
+          },
+          "lines": [
+            {
+              "speaker": "黒い影",
+              "text": "よく来たな、主人公"
+            },
+            {
+              "speaker": "モコ",
+              "text": "ぼくの好きな物、知ってるモー？"
+            },
+            {
+              "speaker": "黒い影",
+              "text": "草まんじゅうだろ"
+            },
+            {
+              "speaker": "player",
+              "text": "なぜ知ってるドン！"
+            },
+            {
+              "speaker": "黒い影",
+              "text": "お前が音を盗んだ"
+            },
+            {
+              "speaker": "player",
+              "text": "盗んでないドン！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "二人とも落ち着くモー！"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "player",
+              "text": "この叩き方……ぼくと、同じドン"
+            },
+            {
+              "speaker": "黒い影",
+              "text": "まだ早い……塔で決着だ"
+            },
+            {
+              "speaker": "モコ",
+              "text": "仮面にひびが入ったモー！"
+            }
+          ],
+          "boss": true
+        },
+        {
+          "id": 45,
+          "type": "dialogue",
+          "title": "地点5 要塞の頂上",
+          "mapX": 0.86,
+          "mapY": 0.62,
+          "next": 46,
+          "lines": [
+            {
+              "speaker": "グルモー将軍",
+              "text": "静寂作戦は中止だ！"
+            },
+            {
+              "speaker": "ノイズ子爵",
+              "text": "庭はもう静かじゃない！"
+            },
+            {
+              "speaker": "バッスル参謀",
+              "text": "汽笛は返したぞ！"
+            },
+            {
+              "speaker": "ミュート伯爵",
+              "text": "塔は上の奥です"
+            },
+            {
+              "speaker": "モコ",
+              "text": "みんな変わったモー！"
+            },
+            {
+              "speaker": "player",
+              "text": "行くドン、モコ！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "うん！　最後までいっしょモー！"
+            }
+          ]
+        },
+        {
+          "id": 46,
+          "type": "goal",
+          "title": "地点6 要塞の頂上",
+          "mapX": 0.95,
+          "mapY": 0.8,
+          "next": 50,
+          "lines": [
+            {
+              "speaker": "モコ",
+              "text": "塔が見えるモー！"
+            },
+            {
+              "speaker": "player",
+              "text": "最後の音を取り戻すドン！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "いっしょに行くモー！"
+            }
+          ],
+          "clearChapter": 5,
+          "unlockSong": "HYPERNOVA",
+          "clearText": "天空牧場の音は、空に戻った。"
+        }
+      ]
+    },
+    {
+      "chapter": 6,
+      "title": "最終章　無音の塔",
+      "nodes": [
+        {
+          "id": 50,
+          "type": "battle",
+          "title": "地点1 無音の塔の入口",
+          "mapX": 0.08,
+          "mapY": 0.82,
+          "next": 51,
+          "enemy": "塔の番兵",
+          "enemyHp": 1000,
+          "difficulty": 3,
+          "exp": 320,
+          "coins": 320,
+          "song": "cowtaiko/story-songs/White Rose Insanity/White Rose Insanity.tja",
+          "winCondition": {
+            "type": "hp"
+          },
+          "lines": [
+            {
+              "speaker": "モコ",
+              "text": "声が……小さいモー……"
+            },
+            {
+              "speaker": "player",
+              "text": "ここは音が消える場所ドンね"
+            },
+            {
+              "speaker": "モコ",
+              "text": "でも、ぼくはいるモー！"
+            },
+            {
+              "speaker": "兵士",
+              "text": "塔の静寂を守る！"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "モコ",
+              "text": "声が戻ってきたモー！"
+            },
+            {
+              "speaker": "player",
+              "text": "瓶の間へ行くドン！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "うん！　行くモー！"
+            }
+          ]
+        },
+        {
+          "id": 51,
+          "type": "battle",
+          "title": "地点2 瓶の間",
+          "mapX": 0.24,
+          "mapY": 0.64,
+          "next": 52,
+          "enemy": "黒い影",
+          "enemyHp": 1300,
+          "difficulty": 3,
+          "exp": 400,
+          "coins": 400,
+          "song": "cowtaiko/story-songs/Black Rose Apostle/Black Rose Apostle.tja",
+          "winCondition": {
+            "type": "hp"
+          },
+          "lines": [
+            {
+              "speaker": "黒い影",
+              "text": "音を返せ"
+            },
+            {
+              "speaker": "player",
+              "text": "奪いに来たんじゃないドン"
+            },
+            {
+              "speaker": "モコ",
+              "text": "話を聞いてモー！"
+            },
+            {
+              "speaker": "黒い影",
+              "text": "お前は敵だ"
+            },
+            {
+              "speaker": "player",
+              "text": "ぼくも、そう思ってたドン"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "黒い影",
+              "text": "この叩き方……"
+            },
+            {
+              "speaker": "player",
+              "text": "同じドンね。ぼくたち"
+            },
+            {
+              "speaker": "黒い影",
+              "text": "まさか……"
+            },
+            {
+              "speaker": "モコ",
+              "text": "仮面が割れるモー！"
+            }
+          ]
+        },
+        {
+          "id": 52,
+          "type": "dialogue",
+          "title": "地点3 最上階の対面",
+          "mapX": 0.4,
+          "mapY": 0.82,
+          "next": 53,
+          "lines": [
+            {
+              "speaker": "影の主人公",
+              "text": "ぼくは……別の世界のぼくだ"
+            },
+            {
+              "speaker": "モコ",
+              "text": "主人公が二人モー！？"
+            },
+            {
+              "speaker": "影の主人公",
+              "text": "ぼくのモコは消えた"
+            },
+            {
+              "speaker": "影の主人公",
+              "text": "音も全部消えたんだ"
+            },
+            {
+              "speaker": "player",
+              "text": "だから音を集めたドンか"
+            },
+            {
+              "speaker": "影の主人公",
+              "text": "運べば戻ると思った"
+            },
+            {
+              "speaker": "影の主人公",
+              "text": "お前が盗んだと思ってた"
+            },
+            {
+              "speaker": "player",
+              "text": "ぼくも、そう思ってたドン"
+            },
+            {
+              "speaker": "モコ",
+              "text": "二人とも、悪くないモー"
+            },
+            {
+              "speaker": "影の主人公",
+              "text": "一緒に叩いてくれるか"
+            },
+            {
+              "speaker": "player",
+              "text": "うん。任せるドン！"
+            }
+          ]
+        },
+        {
+          "id": 53,
+          "type": "battle",
+          "title": "最終バトル 第1段階",
+          "mapX": 0.54,
+          "mapY": 0.62,
+          "next": 54,
+          "enemy": "黒い影",
+          "enemyHp": 1500,
+          "difficulty": 3,
+          "exp": 500,
+          "coins": 500,
+          "song": "cowtaiko/story-songs/CamelliaMegalovania/Remixed by かめりあ　MEGALOVANIA.tja",
+          "winCondition": {
+            "type": "exam",
+            "maxOk": 80,
+            "maxMiss": 15
+          },
+          "lines": [
+            {
+              "speaker": "影の主人公",
+              "text": "まだ、確かめさせてくれ"
+            },
+            {
+              "speaker": "player",
+              "text": "来るドン！　全力ドン！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "がんばってモー！"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "影の主人公",
+              "text": "やるな……だが、まだだ"
+            },
+            {
+              "speaker": "player",
+              "text": "まだ続くドンか！"
+            }
+          ],
+          "boss": true
+        },
+        {
+          "id": 54,
+          "type": "battle",
+          "title": "最終バトル 第2段階",
+          "mapX": 0.68,
+          "mapY": 0.8,
+          "next": 55,
+          "enemy": "黒い影",
+          "enemyHp": 1600,
+          "difficulty": 3,
+          "exp": 500,
+          "coins": 500,
+          "song": "cowtaiko/story-songs/Yukio/【チュウニズム オンゲキ】雪男 - かねこちはる【GROOVE COASTER】.tja",
+          "winCondition": {
+            "type": "exam",
+            "maxMiss": 25,
+            "minRoll": 120
+          },
+          "lines": [
+            {
+              "speaker": "影の主人公",
+              "text": "この音で、世界を戻す！"
+            },
+            {
+              "speaker": "player",
+              "text": "止めるドン！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "雪みたいに冷たい音モー……"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "影の主人公",
+              "text": "……データが、壊れる"
+            },
+            {
+              "speaker": "モコ",
+              "text": "なにが起きるモー！？"
+            },
+            {
+              "speaker": "player",
+              "text": "画面が……ドン！？"
+            }
+          ],
+          "boss": true
+        },
+        {
+          "id": 55,
+          "type": "dialogue",
+          "title": "データリセット",
+          "mapX": 0.78,
+          "mapY": 0.62,
+          "next": 56,
+          "lines": [
+            {
+              "speaker": "モコ",
+              "text": "……モー？"
+            },
+            {
+              "speaker": "player",
+              "text": "あれ、ここは……ドン？"
+            },
+            {
+              "speaker": "モコ",
+              "text": "最初に戻ったモー！？"
+            },
+            {
+              "speaker": "player",
+              "text": "プロローグを選ぶドン……！"
+            }
+          ]
+        },
+        {
+          "id": 56,
+          "type": "battle",
+          "title": "最終バトル 第3段階",
+          "mapX": 0.86,
+          "mapY": 0.8,
+          "next": 57,
+          "enemy": "黒い影",
+          "enemyHp": 1800,
+          "difficulty": 4,
+          "exp": 600,
+          "coins": 600,
+          "song": "cowtaiko/story-songs/Zetsubo e no Toccata/Zetsubo e no Toccata.tja",
+          "winCondition": {
+            "type": "exam",
+            "maxOk": 80,
+            "maxMiss": 10
+          },
+          "lines": [
+            {
+              "speaker": "影の主人公",
+              "text": "戻ってきたのか……"
+            },
+            {
+              "speaker": "player",
+              "text": "音は奪うものじゃないドン！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "分け合うものモー！"
+            },
+            {
+              "speaker": "影の主人公",
+              "text": "一緒に叩いてくれ！"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "影の主人公",
+              "text": "聞こえるか……ぼくのモコだ"
+            },
+            {
+              "speaker": "モコ",
+              "text": "よかったモー！"
+            },
+            {
+              "speaker": "影の主人公",
+              "text": "音は奪わなくていいんだな"
+            },
+            {
+              "speaker": "player",
+              "text": "分け合えばいいドン！"
+            }
+          ],
+          "boss": true
+        },
+        {
+          "id": 57,
+          "type": "battle",
+          "title": "エンドロール",
+          "mapX": 0.92,
+          "mapY": 0.62,
+          "next": 58,
+          "enemy": "影の主人公",
+          "enemyHp": 999,
+          "difficulty": 4,
+          "exp": 500,
+          "coins": 500,
+          "song": "cowtaiko/story-songs/DamatteRock/黙ってロックをやれって言ってんの！.tja",
+          "winCondition": {
+            "type": "good",
+            "minGood": 1,
+            "label": "最後まで演奏しよう！"
+          },
+          "lines": [
+            {
+              "speaker": "モコ",
+              "text": "みんなで演奏モー！"
+            },
+            {
+              "speaker": "player",
+              "text": "行くドン！　最後までドン！"
+            }
+          ],
+          "winLines": [
+            {
+              "speaker": "モコ",
+              "text": "音があふれてるモー！"
+            },
+            {
+              "speaker": "player",
+              "text": "やったドン！"
+            }
+          ]
+        },
+        {
+          "id": 58,
+          "type": "goal",
+          "title": "地点5 瓶開け祭り",
+          "mapX": 0.97,
+          "mapY": 0.8,
+          "next": -1,
+          "lines": [
+            {
+              "speaker": "グルモー将軍",
+              "text": "音はみんなのものだ！"
+            },
+            {
+              "speaker": "ノイズ子爵",
+              "text": "庭も賑やかでいいな！"
+            },
+            {
+              "speaker": "バッスル参謀",
+              "text": "汽笛が鳴っているぞ！"
+            },
+            {
+              "speaker": "ミュート伯爵",
+              "text": "静かさも、たまにはいいですね"
+            },
+            {
+              "speaker": "影の主人公",
+              "text": "また太鼓で会おう"
+            },
+            {
+              "speaker": "player",
+              "text": "任せるドン。いつでも聞くドン！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "ぼくも聞くモー！"
+            },
+            {
+              "speaker": "モコ",
+              "text": "草まんじゅう持って行くモー！"
+            }
+          ],
+          "clearChapter": 6,
+          "unlockSong": "MEGALOVANIA (Camellia Remix)",
+          "clearText": "音は奪うものじゃない。分け合うものだ。"
         }
       ]
     }
