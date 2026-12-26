@@ -214,6 +214,7 @@ void BattleGameScreen::start_battle() {
     gogo = false;
     skill_slots = setup.skill_slots;
     story_enemy = setup.story_enemy;
+    story_background = setup.story_background;
     skill_damage = setup.skill_damage;
     ended = false;
     boss_hp = setup.boss_hp;
@@ -230,7 +231,8 @@ void BattleGameScreen::announce_battle() {
     if (!overlay_active()) {
         return;
     }
-    overlay->reset(JudgePos::X, JudgePos::Y, stage, orbs, best_power, story_enemy);
+    overlay->reset(JudgePos::X, JudgePos::Y, stage, orbs, best_power, story_enemy,
+                   story_background);
     const double now = get_current_ms();
     if (boss) {
         overlay->boss(now, boss_hp, boss_hp_max);

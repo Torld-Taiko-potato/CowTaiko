@@ -21,8 +21,10 @@ BattleOverlay::BattleOverlay() {
 }
 
 void BattleOverlay::reset(float judge_x, float judge_y, int stage, bool orbs, int best_power,
-                          const std::string& story_enemy) {
-    call(fn_reset, "EnsoBattleOverlay:reset", judge_x, judge_y, stage, orbs, best_power, story_enemy);
+                          const std::string& story_enemy,
+                          const std::string& story_background) {
+    call(fn_reset, "EnsoBattleOverlay:reset", judge_x, judge_y, stage, orbs, best_power,
+         story_enemy, story_background);
 }
 
 void BattleOverlay::pop_enemy(double ms, int kind) {

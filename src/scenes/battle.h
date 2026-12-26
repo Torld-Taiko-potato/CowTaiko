@@ -63,6 +63,9 @@ protected:
         // story mode: overlay draws this story enemy / Moko instead of
         // the enso_battle boss / partner ("enemy_cow" / "enemy_boss")
         std::string story_enemy;
+        // story mode: chapter/scene background texture key
+        // ("story/dialogue_bg_ch3" etc.); empty keeps enso stage art
+        std::string story_background;
         int skill_damage = 0; // 0 = attack * BATTLE_SKILL_ATTACKS (enso)
     };
     virtual Setup battle_setup() const;
@@ -103,6 +106,7 @@ private:
     std::optional<double> skill_lands_ms;
     std::vector<int> skill_slots;
     std::string story_enemy;
+    std::string story_background;
     int skill_damage = 0;
     bool ended = false;
     bool gogo = false;

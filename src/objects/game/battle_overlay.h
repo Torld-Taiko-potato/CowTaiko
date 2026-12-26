@@ -21,7 +21,8 @@ public:
     BattleOverlay();
     bool loaded() const { return lua_object.valid(); }
     void reset(float judge_x, float judge_y, int stage, bool orbs, int best_power,
-               const std::string& story_enemy = "");
+               const std::string& story_enemy = "",
+               const std::string& story_background = "");
     void pop_enemy(double ms, int kind);
     void boss(double ms, int hp, int hp_max);
     void hit(double ms, int damage, bool good, bool critical, bool kat, bool big);

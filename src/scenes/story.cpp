@@ -27,6 +27,58 @@ namespace {
                player_name == "と〜るど！" ? 2 : 1;
     }
 
+    // Same name easter egg, boss songs: only the first (chapter 1)
+    // boss keeps its special creative chart, under a strict exam
+    // (miss 0, OK 2 or fewer). Every later chapter boss (2-5) is
+    // swapped to an official chart on oni (omote). The final
+    // chapter's three-stage boss keeps its specified charts.
+    bool torld_special_boss(const story_data::Node& node, const std::string& player_name) {
+        return story_difficulty_multiplier(player_name) > 1 && node.boss &&
+               node.chapter == 1 && !node.scripted_lose;
+    }
+
+    std::string torld_boss_song_override(const story_data::Node& node,
+                                         const std::string& player_name) {
+        if (story_difficulty_multiplier(player_name) <= 1 || !node.boss) {
+            return {};
+        }
+        switch (node.chapter) {
+        case 2: return "cowtaiko/story-songs/Xa/Xa.tja";
+        case 3: return "cowtaiko/story-songs/Saitama 2000/Saitama 2000.tja";
+        case 4: return "cowtaiko/story-songs/Black Rose Apostle/Black Rose Apostle.tja";
+        case 5: return "cowtaiko/story-songs/White Rose Insanity/White Rose Insanity.tja";
+        default: return {};
+        }
+    }
+
+    // The chart/difficulty actually fielded for a battle node,
+    // honouring the name easter egg above.
+    fs::path effective_battle_song(const story_data::Node& node,
+                                   const std::string& player_name, int& difficulty) {
+        difficulty = node.difficulty;
+        const std::string override_song = torld_boss_song_override(node, player_name);
+        if (!override_song.empty()) {
+            difficulty = 3; // oni (omote)
+            story_data::Node swapped = node;
+            swapped.song = override_song;
+            const fs::path song =
+                story_data::resolve_song(swapped, cowtaiko::library_paths(*global_data.config));
+            if (!song.empty()) {
+                return song;
+            }
+            difficulty = node.difficulty;
+        }
+        return story_data::resolve_song(node, cowtaiko::library_paths(*global_data.config));
+    }
+
+    std::string effective_win_label(const story_data::Node& node,
+                                    const std::string& player_name) {
+        if (torld_special_boss(node, player_name)) {
+            return "不可0・可2以下で完奏！";
+        }
+        return story_data::win_condition_label(node, story_difficulty_multiplier(player_name));
+    }
+
     void draw_story_text(const std::string& text, float x, float y, int size, Color color, bool center = false) {
         const float s = scale();
         const int font_size = static_cast<int>(size * s);
@@ -416,9 +468,10 @@ std::optional<Screens> StoryScreen::run_pending() {
         intro_song_title.clear();
         intro_song_level = -1;
         if (const story_data::Node* node = current_node()) {
-            const fs::path song = story_data::resolve_song(*node, cowtaiko::library_paths(*global_data.config));
+            int difficulty = node->difficulty;
+            const fs::path song = effective_battle_song(*node, player_name, difficulty);
             if (!song.empty()) {
-                song_info(song, node->difficulty, intro_song_title, intro_song_level);
+                song_info(song, difficulty, intro_song_title, intro_song_level);
             }
         }
         break;
@@ -578,7 +631,8 @@ void StoryScreen::apply_battle_result() {
 }
 
 std::optional<Screens> StoryScreen::start_battle(const story_data::Node& node) {
-    const fs::path song = story_data::resolve_song(node, cowtaiko::library_paths(*global_data.config));
+    int difficulty = node.difficulty;
+    const fs::path song = effective_battle_song(node, player_name, difficulty);
     if (song.empty()) {
         message = "曲が見つからない（cowtaiko/story.json の song を確認）";
         state = State::Map;
@@ -586,7 +640,7 @@ std::optional<Screens> StoryScreen::start_battle(const story_data::Node& node) {
     }
     SessionData& session = global_data.session_data[static_cast<int>(global_data.player_num)];
     session.selected_song = song;
-    session.selected_difficulty = node.difficulty;
+    session.selected_difficulty = difficulty;
     session.song_title = song.stem().string();
     session.song_subtitle = node.enemy;
     global_data.story_battle.active = true;
@@ -1091,14 +1145,14 @@ void StoryScreen::draw_battle_intro() {
     draw_story_text(node->enemy, 0, 190, 32, Color(110, 90, 70, 255), true);
     draw_story_text(intro_song_title.empty() ? std::string("？？？") : intro_song_title, 0, 246, 46,
                     Color(50, 40, 35, 255), true);
-    std::string diff = difficulty_label(node->difficulty);
+    std::string diff = difficulty_label(
+        torld_boss_song_override(*node, player_name).empty() ? node->difficulty : 3);
     if (intro_song_level > 0) {
         diff += "　★" + std::to_string(intro_song_level);
     }
     draw_story_text(diff, 0, 312, 30, Color(110, 90, 70, 255), true);
     draw_panel(350, 372, 580, 76, node->boss ? Color(200, 40, 40, 255) : Color(240, 130, 30, 255));
-    draw_story_text(story_data::win_condition_label(*node, story_difficulty_multiplier(player_name)),
-                    0, 392, 34, Color::WHITE, true);
+    draw_story_text(effective_win_label(*node, player_name), 0, 392, 34, Color::WHITE, true);
     draw_story_text("報酬：EXP+" + std::to_string(node->exp_reward) + "　Cowコイン+" +
                         std::to_string(node->coin_reward),
                     0, 478, 26, Color(110, 90, 70, 255), true);
@@ -1304,6 +1358,11 @@ BattleGameScreen::Setup StoryGameScreen::battle_setup() const {
                             ? "enemy_bassuru"
                         : global_data.story_battle.enemy == "ミュート伯爵" ? "enemy_mute"
                         : global_data.story_battle.boss ? "enemy_boss" : "enemy_cow";
+    // Battle background follows the chapter/scene, like dialogue.
+    if (const story_data::Node* node =
+            story_data::chapter().find(global_data.story_battle.node_id)) {
+        setup.story_background = scene_background(node);
+    }
     return setup;
 }
 
@@ -1384,7 +1443,11 @@ std::optional<Screens> StoryGameScreen::update() {
         bool won = boss_hp_value() <= 0;
         if (const story_data::Node* node =
                 story_data::chapter().find(global_data.story_battle.node_id)) {
-            if (node->scripted_lose || node->win_type == "lose") {
+            if (global_data.story_battle.difficulty_multiplier > 1 && node->boss &&
+                node->chapter == 1 && !node->scripted_lose) {
+                // Torld-name special boss exam: miss 0, OK 2 or fewer.
+                won = miss_count == 0 && ok_count <= 2;
+            } else if (node->scripted_lose || node->win_type == "lose") {
                 // Prologue: a scripted loss, unless the hidden HP
                 // was drained to 0 (special ending).
                 won = boss_hp_value() <= 0;
@@ -1443,8 +1506,13 @@ void StoryGameScreen::draw_battle_hud() {
         }
     }
     if (const story_data::Node* node = story_data::chapter().find(global_data.story_battle.node_id)) {
-        std::string cond = story_data::win_condition_label(
-            *node, global_data.story_battle.difficulty_multiplier);
+        std::string cond =
+            global_data.story_battle.difficulty_multiplier > 1 && node->boss &&
+                    node->chapter == 1 && !node->scripted_lose
+                ? "不可0・可2以下で完奏！（可" + std::to_string(ok_count) + " 不可" +
+                      std::to_string(miss_count) + "）"
+                : story_data::win_condition_label(
+                      *node, global_data.story_battle.difficulty_multiplier);
         if (node->win_type == "good" || node->win_type == "hp_good") {
             cond += "（良 " + std::to_string(good_count) + " / " + std::to_string(story_data::effective_win_min_good(
                                *node, global_data.story_battle.difficulty_multiplier)) + "）";
