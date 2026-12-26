@@ -88,7 +88,7 @@ namespace cowtaiko::story {
         int exp_bonus = 0;   // shop: exp charm count
         int coin_bonus = 0;  // shop: coin charm count
         int milk = 0;        // shop: warm milk stock (next battle enemy HP -20%)
-        int charm = 0;       // shop: cowbell charm stock (negates enemy heal on miss)
+        int charm = 0;       // shop: cowbell charm stock (each has a 1-in-5 chance to negate enemy heal on miss)
         int lose_streak = 0; // consecutive battle losses; 100 = bad end No.1
         std::vector<int> bad_ends; // collected bad-end numbers
         bool chapter_cleared = false;

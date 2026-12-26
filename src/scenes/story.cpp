@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <random>
 
 #include "../libs/cowtaiko_mode.h"
 #include "../libs/cowtaiko_unlock.h"
@@ -89,7 +90,7 @@ namespace {
     };
     constexpr ShopItem SHOP_ITEMS[] = {
         {"温かいミルク", "次のバトルで敵HPが20%減る", 10},
-        {"牛鈴のお守り", "ミス時の敵HP回復を防ぐ", 200},
+        {"牛鈴のお守り", "ミス時の敵HP回復を1/5で防ぐ", 100},
         {"太鼓のバチ強化", "攻撃力アップ（永続）", 50},
         {"経験のお守り", "EXPアップ（永続）", 40},
         {"コインのお守り", "Cowコイン報酬アップ（永続）", 40},
@@ -1047,8 +1048,14 @@ void StoryGameScreen::on_battle_note(const Note& note, Judgments judgment) {
         last_miss_se_ms = now;
         play_se("story_se_miss", 0.7f);
     }
-    // the enemy takes a little sound back, unless a cowbell charm is held
-    if (story_data::save().charm <= 0) {
+    // The enemy takes a little sound back. Each cowbell charm held has
+    // a 1-in-5 chance to negate that heal (independent per charm).
+    bool negated = false;
+    static std::mt19937 rng{std::random_device{}()};
+    for (int i = 0; i < story_data::save().charm && !negated; ++i) {
+        negated = std::uniform_int_distribution<int>(0, 4)(rng) == 0;
+    }
+    if (!negated) {
         heal_boss(1); // scaled to story damage (GOOD = 2)
     }
 }
